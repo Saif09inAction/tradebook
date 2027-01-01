@@ -1,0 +1,727 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Zahid TradeBook
+// ===============================================================
+//
+// Authentication:
+//   - Users authenticate with Firebase custom tokens minted by the Express
+//     backend (Admin SDK), carrying a trusted `role` custom claim:
+//     'owner' | 'admin' | 'trader' | 'viewer'.
+//   - All privileged/sensitive operations run through the Express backend
+//     using the Firebase Admin SDK (which bypasses Security Rules).
+//   - These rules provide strict defense-in-depth tenant isolation, RBAC
+//     write protection (blocking 'viewer'), schema enforcement, type checks,
+//     immutable-field protection, and resource-exhaustion bounds.
+//
+// Collection: users/{uid}
+// Document ID: Firebase Auth UID
+// Fields (managed exclusively by backend Admin SDK):
+//   - uid: string (required, immutable)
+//   - phone: string (required) - PII, normalized digits
+//   - displayName: string (required)
+//   - email: string (optional) - PII
+//   - role: 'owner' | 'admin' | 'trader' | 'viewer' (required)
+//   - status: 'active' | 'disabled' | 'invited' (required)
+//   - avatarUrl: string (optional)
+//   - createdAt: string ISO-8601 (required, immutable)
+//   - updatedAt: string ISO-8601 (required)
+//   - lastLoginAt: string ISO-8601 (optional)
+//
+// Collection: authCredentials/{uid}
+//   - Server-only bcrypt password hashes. All client access denied.
+//
+// Collection: passwordResets/{uid}
+//   - Server-only SHA-256 reset token hashes. All client access denied.
+//
+// Collection: trades/{tradeId}
+// Document ID: Auto-generated trade ID
+// Fields:
+//   - id: string (optional, == tradeId, immutable)
+//   - userId: string (required, == request.auth.uid, immutable)
+//   - tradeDate: string YYYY-MM-DD (required)
+//   - entryTime, exitTime: string (optional, <= 10 chars)
+//   - instrument: string (required, 1..120 chars)
+//   - symbol: string (optional, <= 60 chars)
+//   - exchange: enum Exchange (optional)
+//   - segment: enum TradeSegment (optional)
+//   - strategy: string (optional, <= 80 chars)
+//   - side: 'BUY' | 'SELL' (required)
+//   - entryPrice: number > 0 (required)
+//   - exitPrice: number > 0 | null (optional)
+//   - quantity: number > 0 (required)
+//   - lotSize: number > 0 (required)
+//   - lots: number > 0 (optional)
+//   - partialExits: list (optional, <= 50 items)
+//   - targetPrice, stopLoss: number > 0 | null (optional)
+//   - capitalUsed, plannedRiskAmount: number >= 0 (optional; plannedRiskAmount nullable)
+//   - grossPnL, netPnL, returnPct, riskRewardRatio: number (optional; riskRewardRatio nullable)
+//   - outcome: 'Profit' | 'Loss' | 'Breakeven' | 'Open' (optional)
+//   - entryReason, exitReason, lessonsLearned: string (optional, <= 1000 chars)
+//   - marketConditions: string (optional, <= 100 chars)
+//   - tradeSetup: string (optional, <= 200 chars)
+//   - emotionalState: string (optional, <= 80 chars)
+//   - confidenceLevel: number 1..10 (optional)
+//   - notes: string (optional, <= 3000 chars)
+//   - mistakes, tags: list (optional, <= 30 items)
+//   - attachments: list (optional, <= 20 items)
+//   - watchlistItemId: string (optional, 1..128 chars)
+//   - createdAt: string ISO-8601 (required, immutable)
+//   - updatedAt: string ISO-8601 (required)
+//
+// Collection: dailyJournals/{docId}
+// Document ID: `${userId}_${date}`
+// Fields:
+//   - id: string (optional, == docId, immutable)
+//   - userId: string (required, == request.auth.uid, immutable)
+//   - date: string YYYY-MM-DD (required, immutable)
+//   - dayOfWeek: string (optional, 1..16 chars)
+//   - startingBalance, dailyRiskLimit: number >= 0 (optional)
+//   - marketOpeningNotes: string (optional, <= 4000 chars)
+//   - tradingGoal: string (optional, <= 1000 chars)
+//   - watchlistItems: list (optional, <= 50 items)
+//   - marketMovement, mistakesSummary, whatWentRight, whatWentWrong, whatDidILearn: string (optional, <= 3000 chars)
+//   - riskRewardNotes: string (optional, <= 2000 chars)
+//   - closingBalance, totalProfit, totalLoss, netPnL, totalBrokerage: number (optional)
+//   - tradeCount: int >= 0 (optional)
+//   - createdAt: string ISO-8601 (required, immutable)
+//   - updatedAt: string ISO-8601 (required)
+//
+// Collection: watchlists/{id}
+// Document ID: Auto-generated ID
+// Fields:
+//   - id: string (optional, == id, immutable)
+//   - userId: string (required, == request.auth.uid, immutable)
+//   - instrument: string (required, 1..120 chars)
+//   - symbol: string (optional, <= 60 chars)
+//   - exchange: enum Exchange (optional)
+//   - segment: enum TradeSegment (optional)
+//   - side: 'BUY' | 'SELL' (optional)
+//   - plannedEntry, target, stopLoss: number > 0 | null (optional)
+//   - riskReward: number | null (optional)
+//   - tradingSetup: string (optional, <= 200 chars)
+//   - notes: string (optional, <= 1000 chars)
+//   - status: 'Watching' | 'Setup Ready' | 'Trade Taken' | 'Cancelled' (required)
+//   - linkedTradeId: string (optional, 1..128 chars)
+//   - createdAt: string ISO-8601 (required, immutable)
+//   - updatedAt: string ISO-8601 (required)
+//
+// Collection: mistakes/{id}
+// Document ID: Auto-generated ID
+// Fields:
+//   - id: string (optional, == id, immutable)
+//   - userId: string (required, == request.auth.uid, immutable)
+//   - date: string YYYY-MM-DD (required)
+//   - tradeId: string (optional, 1..128 chars)
+//   - instrument: string (optional, <= 120 chars)
+//   - mistakeType: string (required, 1..100 chars)
+//   - severity: 'low' | 'medium' | 'high' (required)
+//   - financialImpact: number >= 0 (required)
+//   - description: string (optional, <= 1500 chars)
+//   - correctiveAction: string (optional, <= 1000 chars)
+//   - createdAt: string ISO-8601 (required, immutable)
+//   - updatedAt: string ISO-8601 (required)
+//
+// Collection: psychologyLogs/{docId}
+// Document ID: `${userId}_${date}`
+// Fields:
+//   - id: string (optional, == docId, immutable)
+//   - userId: string (required, == request.auth.uid, immutable)
+//   - date: string YYYY-MM-DD (required, immutable)
+//   - preFeeling: string (optional, <= 100 chars)
+//   - confidenceLevel: number 1..10 (required)
+//   - emotionallyReady: bool (optional)
+//   - tradingObjective: string (optional, <= 1000 chars)
+//   - sleepQuality: number 1..5 (optional)
+//   - stressLevel: number 1..10 (optional)
+//   - followedStrategy, tradedEmotionally, followedRiskManagement, satisfiedWithDecisions: bool | null (optional)
+//   - impulsiveTradeCount, revengeTradeCount: int >= 0 (optional)
+//   - fearLevel: number 1..10 (required)
+//   - greedLevel: number 1..10 (required)
+//   - notes: string (optional, <= 2500 chars)
+//   - createdAt: string ISO-8601 (required, immutable)
+//   - updatedAt: string ISO-8601 (required)
+//
+// Collection: reports/{docId}
+//   - Server-generated analytics reports containing `userId`.
+//   - Read: owner only. Create/update: denied. Delete: owner (non-viewer).
+//
+// Collection: notifications/{id}
+//   - Server-generated user notifications containing `userId` and `read` (bool).
+//   - Read: owner only. Update: owner only, strictly `read` (bool).
+//   - Create/delete: denied.
+//
+// Collection: settings/{uid}
+// Document ID: User UID (`== userId`)
+// Fields:
+//   - userId: string (required, == uid, immutable)
+//   - startingCapital: number >= 0 (required)
+//   - currency: 'INR' | 'USD' | 'EUR' | 'GBP' | 'AED' (optional)
+//   - timezone: string (optional, 1..80 chars)
+//   - dailyRiskLimit, dailyProfitTarget: number >= 0 (optional)
+//   - maxTradesPerDay: int 1..500 (optional)
+//   - defaultExchange: enum Exchange (optional)
+//   - defaultSegment: enum TradeSegment (optional)
+//   - defaultBrokerage: map BrokerageConfig (optional)
+//   - segmentBrokerageOverrides: map (optional, <= 7 entries)
+//   - strategies: list (optional, <= 50 items)
+//   - notifications: map notification preferences (optional)
+//   - updatedAt: string ISO-8601 (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function hasRoleClaim() {
+      return isAuthenticated() && ('role' in request.auth.token);
+    }
+
+    // Trusted RBAC derived strictly from Firebase Auth custom token claims
+    function isAdminOrOwner() {
+      return hasRoleClaim() && request.auth.token.role in ['owner', 'admin'];
+    }
+
+    // Fail-closed write gate: blocks 'viewer' and any token lacking a valid writer role
+    function canWrite() {
+      return hasRoleClaim() && request.auth.token.role in ['owner', 'admin', 'trader'];
+    }
+
+    function isDocUserOwner() {
+      return isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Date format check (YYYY-MM-DD). Note: regex validates format only.
+    function isValidDateYMD(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // ISO-8601 timestamp string check (e.g. 2026-12-31T20:08:16.123Z)
+    function isValidIsoTimestamp(val) {
+      return val is string
+        && val.size() >= 19
+        && val.size() <= 40
+        && val.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidNumberRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isValidOptionalNumberRange(data, field, minVal, maxVal) {
+      return !(field in data) || isValidNumberRange(data[field], minVal, maxVal);
+    }
+
+    function isValidOptionalNullableNumber(data, field, minVal, maxVal) {
+      return !(field in data) || data[field] == null || isValidNumberRange(data[field], minVal, maxVal);
+    }
+
+    function isValidOptionalPositiveNullable(data, field, maxVal) {
+      return !(field in data) || data[field] == null || (data[field] is number && data[field] > 0 && data[field] <= maxVal);
+    }
+
+    function isValidOptionalIntRange(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidOptionalNullableBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalMapSize(data, field, maxSize) {
+      return !(field in data) || (data[field] is map && data[field].size() <= maxSize);
+    }
+
+    function isValidOptionalId(data, docId) {
+      return !('id' in data) || (data.id is string && data.id == docId && data.id.size() <= 160);
+    }
+
+    function isValidExchange(val) {
+      return val in ['NSE', 'BSE', 'MCX', 'NFO', 'BFO', 'CDS', 'NASDAQ', 'NYSE', 'CRYPTO', 'FOREX', 'OTHER'];
+    }
+
+    function isValidSegment(val) {
+      return val in ['Intraday', 'Swing Trading', 'Scalping', 'Options', 'Futures', 'Equity', 'Other'];
+    }
+
+    function isValidSide(val) {
+      return val in ['BUY', 'SELL'];
+    }
+
+    function isValidOutcome(val) {
+      return val in ['Profit', 'Loss', 'Breakeven', 'Open'];
+    }
+
+    function isValidCurrency(val) {
+      return val in ['INR', 'USD', 'EUR', 'GBP', 'AED'];
+    }
+
+    // ===============================================================
+    // Domain Validators (invoked on BOTH create and update)
+    // ===============================================================
+
+    function isValidTrade(data, tradeId) {
+      let allowed = [
+        'id', 'userId', 'tradeDate', 'entryTime', 'exitTime',
+        'instrument', 'symbol', 'exchange', 'segment', 'strategy',
+        'side', 'entryPrice', 'exitPrice', 'quantity', 'lotSize', 'lots',
+        'partialExits', 'targetPrice', 'stopLoss',
+        'capitalUsed', 'grossPnL', 'brokerage', 'otherCharges', 'netPnL',
+        'returnPct', 'riskRewardRatio', 'plannedRiskAmount', 'outcome',
+        'entryReason', 'exitReason', 'marketConditions', 'tradeSetup',
+        'mistakes', 'lessonsLearned', 'emotionalState', 'confidenceLevel',
+        'notes', 'tags', 'attachments', 'watchlistItemId',
+        'createdAt', 'updatedAt'
+      ];
+      let required = [
+        'userId', 'tradeDate', 'instrument', 'side',
+        'entryPrice', 'quantity', 'lotSize', 'brokerage', 'otherCharges',
+        'createdAt', 'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowed)
+        && hasRequiredFields(data, required)
+        && isValidOptionalId(data, tradeId)
+        && isValidString(data.userId, 1, 128)
+        && isValidDateYMD(data.tradeDate)
+        && isValidOptionalString(data, 'entryTime', 0, 10)
+        && isValidOptionalString(data, 'exitTime', 0, 10)
+        && isValidString(data.instrument, 1, 120)
+        && isValidOptionalString(data, 'symbol', 0, 60)
+        && (!('exchange' in data) || isValidExchange(data.exchange))
+        && (!('segment' in data) || isValidSegment(data.segment))
+        && isValidOptionalString(data, 'strategy', 0, 80)
+        && isValidSide(data.side)
+        && data.entryPrice is number && data.entryPrice > 0 && data.entryPrice <= 1000000000000
+        && isValidOptionalPositiveNullable(data, 'exitPrice', 1000000000000)
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 1000000000000
+        && data.lotSize is number && data.lotSize > 0 && data.lotSize <= 1000000000
+        && (!('lots' in data) || (data.lots is number && data.lots > 0 && data.lots <= 1000000000))
+        && isValidOptionalList(data, 'partialExits', 50)
+        && isValidOptionalPositiveNullable(data, 'targetPrice', 1000000000000)
+        && isValidOptionalPositiveNullable(data, 'stopLoss', 1000000000000)
+        && isValidOptionalNumberRange(data, 'capitalUsed', 0, 1000000000000000)
+        && isValidOptionalNumberRange(data, 'grossPnL', -1000000000000000, 1000000000000000)
+        && isValidNumberRange(data.brokerage, 0, 1000000000)
+        && isValidNumberRange(data.otherCharges, 0, 1000000000)
+        && isValidOptionalNumberRange(data, 'netPnL', -1000000000000000, 1000000000000000)
+        && isValidOptionalNumberRange(data, 'returnPct', -10000000, 10000000)
+        && isValidOptionalNullableNumber(data, 'riskRewardRatio', -1000000, 1000000)
+        && isValidOptionalNullableNumber(data, 'plannedRiskAmount', 0, 1000000000000000)
+        && (!('outcome' in data) || isValidOutcome(data.outcome))
+        && isValidOptionalString(data, 'entryReason', 0, 1000)
+        && isValidOptionalString(data, 'exitReason', 0, 1000)
+        && isValidOptionalString(data, 'marketConditions', 0, 100)
+        && isValidOptionalString(data, 'tradeSetup', 0, 200)
+        && isValidOptionalList(data, 'mistakes', 30)
+        && isValidOptionalString(data, 'lessonsLearned', 0, 1000)
+        && isValidOptionalString(data, 'emotionalState', 0, 80)
+        && isValidOptionalNumberRange(data, 'confidenceLevel', 1, 10)
+        && isValidOptionalString(data, 'notes', 0, 3000)
+        && isValidOptionalList(data, 'tags', 30)
+        && isValidOptionalList(data, 'attachments', 20)
+        && isValidOptionalString(data, 'watchlistItemId', 1, 128)
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyJournal(data, docId) {
+      let allowed = [
+        'id', 'userId', 'date', 'dayOfWeek', 'startingBalance',
+        'marketOpeningNotes', 'tradingGoal', 'dailyRiskLimit',
+        'watchlistItems', 'marketMovement', 'mistakesSummary',
+        'riskRewardNotes', 'whatWentRight', 'whatWentWrong', 'whatDidILearn',
+        'closingBalance', 'totalProfit', 'totalLoss', 'netPnL',
+        'totalBrokerage', 'tradeCount', 'createdAt', 'updatedAt'
+      ];
+      let required = ['userId', 'date', 'createdAt', 'updatedAt'];
+
+      return hasOnlyAllowedFields(data, allowed)
+        && hasRequiredFields(data, required)
+        && isValidOptionalId(data, docId)
+        && isValidString(data.userId, 1, 128)
+        && isValidDateYMD(data.date)
+        && isValidOptionalString(data, 'dayOfWeek', 1, 16)
+        && isValidOptionalNumberRange(data, 'startingBalance', 0, 1000000000000000)
+        && isValidOptionalString(data, 'marketOpeningNotes', 0, 4000)
+        && isValidOptionalString(data, 'tradingGoal', 0, 1000)
+        && isValidOptionalNumberRange(data, 'dailyRiskLimit', 0, 1000000000000000)
+        && isValidOptionalList(data, 'watchlistItems', 50)
+        && isValidOptionalString(data, 'marketMovement', 0, 3000)
+        && isValidOptionalString(data, 'mistakesSummary', 0, 3000)
+        && isValidOptionalString(data, 'riskRewardNotes', 0, 2000)
+        && isValidOptionalString(data, 'whatWentRight', 0, 3000)
+        && isValidOptionalString(data, 'whatWentWrong', 0, 3000)
+        && isValidOptionalString(data, 'whatDidILearn', 0, 3000)
+        && isValidOptionalNumberRange(data, 'closingBalance', -1000000000000000, 1000000000000000)
+        && isValidOptionalNumberRange(data, 'totalProfit', 0, 1000000000000000)
+        && isValidOptionalNumberRange(data, 'totalLoss', -1000000000000000, 1000000000000000)
+        && isValidOptionalNumberRange(data, 'netPnL', -1000000000000000, 1000000000000000)
+        && isValidOptionalNumberRange(data, 'totalBrokerage', 0, 1000000000000)
+        && isValidOptionalIntRange(data, 'tradeCount', 0, 100000)
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidWatchlistItem(data, docId) {
+      let allowed = [
+        'id', 'userId', 'instrument', 'symbol', 'exchange', 'segment',
+        'side', 'plannedEntry', 'target', 'stopLoss', 'riskReward',
+        'tradingSetup', 'notes', 'status', 'linkedTradeId',
+        'createdAt', 'updatedAt'
+      ];
+      let required = ['userId', 'instrument', 'status', 'createdAt', 'updatedAt'];
+
+      return hasOnlyAllowedFields(data, allowed)
+        && hasRequiredFields(data, required)
+        && isValidOptionalId(data, docId)
+        && isValidString(data.userId, 1, 128)
+        && isValidString(data.instrument, 1, 120)
+        && isValidOptionalString(data, 'symbol', 0, 60)
+        && (!('exchange' in data) || isValidExchange(data.exchange))
+        && (!('segment' in data) || isValidSegment(data.segment))
+        && (!('side' in data) || isValidSide(data.side))
+        && isValidOptionalPositiveNullable(data, 'plannedEntry', 1000000000000)
+        && isValidOptionalPositiveNullable(data, 'target', 1000000000000)
+        && isValidOptionalPositiveNullable(data, 'stopLoss', 1000000000000)
+        && isValidOptionalNullableNumber(data, 'riskReward', -1000000, 1000000)
+        && isValidOptionalString(data, 'tradingSetup', 0, 200)
+        && isValidOptionalString(data, 'notes', 0, 1000)
+        && data.status in ['Watching', 'Setup Ready', 'Trade Taken', 'Cancelled']
+        && isValidOptionalString(data, 'linkedTradeId', 1, 128)
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidMistakeLog(data, docId) {
+      let allowed = [
+        'id', 'userId', 'date', 'tradeId', 'instrument',
+        'mistakeType', 'severity', 'financialImpact',
+        'description', 'correctiveAction', 'createdAt', 'updatedAt'
+      ];
+      let required = [
+        'userId', 'date', 'mistakeType', 'severity',
+        'financialImpact', 'createdAt', 'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowed)
+        && hasRequiredFields(data, required)
+        && isValidOptionalId(data, docId)
+        && isValidString(data.userId, 1, 128)
+        && isValidDateYMD(data.date)
+        && isValidOptionalString(data, 'tradeId', 1, 128)
+        && isValidOptionalString(data, 'instrument', 0, 120)
+        && isValidString(data.mistakeType, 1, 100)
+        && data.severity in ['low', 'medium', 'high']
+        && isValidNumberRange(data.financialImpact, 0, 1000000000000000)
+        && isValidOptionalString(data, 'description', 0, 1500)
+        && isValidOptionalString(data, 'correctiveAction', 0, 1000)
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidPsychologyLog(data, docId) {
+      let allowed = [
+        'id', 'userId', 'date', 'preFeeling', 'confidenceLevel',
+        'emotionallyReady', 'tradingObjective', 'sleepQuality', 'stressLevel',
+        'followedStrategy', 'tradedEmotionally', 'followedRiskManagement',
+        'satisfiedWithDecisions', 'impulsiveTradeCount', 'revengeTradeCount',
+        'fearLevel', 'greedLevel', 'notes', 'createdAt', 'updatedAt'
+      ];
+      let required = [
+        'userId', 'date', 'confidenceLevel', 'fearLevel', 'greedLevel',
+        'createdAt', 'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowed)
+        && hasRequiredFields(data, required)
+        && isValidOptionalId(data, docId)
+        && isValidString(data.userId, 1, 128)
+        && isValidDateYMD(data.date)
+        && isValidOptionalString(data, 'preFeeling', 0, 100)
+        && isValidNumberRange(data.confidenceLevel, 1, 10)
+        && isValidOptionalBool(data, 'emotionallyReady')
+        && isValidOptionalString(data, 'tradingObjective', 0, 1000)
+        && isValidOptionalNumberRange(data, 'sleepQuality', 1, 5)
+        && isValidOptionalNumberRange(data, 'stressLevel', 1, 10)
+        && isValidOptionalNullableBool(data, 'followedStrategy')
+        && isValidOptionalNullableBool(data, 'tradedEmotionally')
+        && isValidOptionalNullableBool(data, 'followedRiskManagement')
+        && isValidOptionalNullableBool(data, 'satisfiedWithDecisions')
+        && isValidOptionalIntRange(data, 'impulsiveTradeCount', 0, 1000)
+        && isValidOptionalIntRange(data, 'revengeTradeCount', 0, 1000)
+        && isValidNumberRange(data.fearLevel, 1, 10)
+        && isValidNumberRange(data.greedLevel, 1, 10)
+        && isValidOptionalString(data, 'notes', 0, 2500)
+        && isValidIsoTimestamp(data.createdAt)
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidBrokerageConfig(cfg) {
+      let keys = [
+        'mode', 'flatPerOrder', 'percentageRate', 'perLotFee',
+        'sttRatePct', 'exchangeChargePct', 'sebiChargePct',
+        'gstPct', 'stampDutyPct', 'autoCalculate'
+      ];
+      return cfg is map
+        && hasOnlyAllowedFields(cfg, keys)
+        && hasRequiredFields(cfg, keys)
+        && cfg.mode in ['flat_per_order', 'percentage', 'per_lot', 'manual']
+        && isValidNumberRange(cfg.flatPerOrder, 0, 1000000)
+        && isValidNumberRange(cfg.percentageRate, 0, 10)
+        && isValidNumberRange(cfg.perLotFee, 0, 1000000)
+        && isValidNumberRange(cfg.sttRatePct, 0, 5)
+        && isValidNumberRange(cfg.exchangeChargePct, 0, 5)
+        && isValidNumberRange(cfg.sebiChargePct, 0, 1)
+        && isValidNumberRange(cfg.gstPct, 0, 50)
+        && isValidNumberRange(cfg.stampDutyPct, 0, 5)
+        && cfg.autoCalculate is bool;
+    }
+
+    function isValidNotificationPrefs(prefs) {
+      let keys = [
+        'dailySummary', 'weeklySummary', 'monthlySummary',
+        'dailyLossLimitAlert', 'missingJournalReminder',
+        'repeatedMistakeAlert', 'overtradingAlert',
+        'emailChannelEnabled', 'whatsappChannelEnabled', 'telegramChannelEnabled'
+      ];
+      return prefs is map
+        && hasOnlyAllowedFields(prefs, keys)
+        && hasRequiredFields(prefs, keys)
+        && prefs.dailySummary is bool
+        && prefs.weeklySummary is bool
+        && prefs.monthlySummary is bool
+        && prefs.dailyLossLimitAlert is bool
+        && prefs.missingJournalReminder is bool
+        && prefs.repeatedMistakeAlert is bool
+        && prefs.overtradingAlert is bool
+        && prefs.emailChannelEnabled is bool
+        && prefs.whatsappChannelEnabled is bool
+        && prefs.telegramChannelEnabled is bool;
+    }
+
+    function isValidSettings(data, uid) {
+      let allowed = [
+        'userId', 'startingCapital', 'currency', 'timezone',
+        'dailyRiskLimit', 'dailyProfitTarget', 'maxTradesPerDay',
+        'defaultExchange', 'defaultSegment', 'defaultBrokerage',
+        'segmentBrokerageOverrides', 'strategies', 'notifications',
+        'updatedAt'
+      ];
+      let required = ['userId', 'startingCapital', 'updatedAt'];
+
+      return hasOnlyAllowedFields(data, allowed)
+        && hasRequiredFields(data, required)
+        && data.userId is string && data.userId == uid
+        && isValidNumberRange(data.startingCapital, 0, 1000000000000000)
+        && (!('currency' in data) || isValidCurrency(data.currency))
+        && isValidOptionalString(data, 'timezone', 1, 80)
+        && isValidOptionalNumberRange(data, 'dailyRiskLimit', 0, 1000000000000000)
+        && isValidOptionalNumberRange(data, 'dailyProfitTarget', 0, 1000000000000000)
+        && isValidOptionalIntRange(data, 'maxTradesPerDay', 1, 500)
+        && (!('defaultExchange' in data) || isValidExchange(data.defaultExchange))
+        && (!('defaultSegment' in data) || isValidSegment(data.defaultSegment))
+        && (!('defaultBrokerage' in data) || isValidBrokerageConfig(data.defaultBrokerage))
+        && isValidOptionalMapSize(data, 'segmentBrokerageOverrides', 7)
+        && isValidOptionalList(data, 'strategies', 50)
+        && (!('notifications' in data) || isValidNotificationPrefs(data.notifications))
+        && isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidNotificationReadUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && 'read' in request.resource.data
+        && request.resource.data.read is bool
+        && request.resource.data.userId == resource.data.userId;
+    }
+
+    // ===============================================================
+    // 1. User Profiles — PII & RBAC source of truth
+    // ===============================================================
+    match /users/{uid} {
+      // Owner reads own profile; trusted admin/owner claims may read for user management
+      allow read: if isOwner(uid) || isAdminOrOwner();
+      // Exclusively managed by backend Admin SDK to prevent role/status/phone escalation
+      allow write: if false;
+    }
+
+    // ===============================================================
+    // 2. Server-Only Authentication Credentials (bcrypt hashes)
+    // ===============================================================
+    match /authCredentials/{uid} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // 3. Server-Only Password Reset Tokens (SHA-256 hashes)
+    // ===============================================================
+    match /passwordResets/{uid} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // 4. Trades
+    // ===============================================================
+    match /trades/{tradeId} {
+      allow read: if isDocUserOwner();
+      allow create: if canWrite()
+        && request.resource.data.userId == request.auth.uid
+        && isValidTrade(request.resource.data, tradeId);
+      allow update: if canWrite()
+        && isDocUserOwner()
+        && areImmutableFieldsUnchanged(['userId', 'createdAt', 'id'])
+        && request.resource.data.userId == resource.data.userId
+        && isValidTrade(request.resource.data, tradeId);
+      allow delete: if canWrite() && isDocUserOwner();
+    }
+
+    // ===============================================================
+    // 5. Daily Journals — Doc ID: {userId}_{date}
+    // ===============================================================
+    match /dailyJournals/{docId} {
+      allow read: if isDocUserOwner();
+      allow create: if canWrite()
+        && request.resource.data.userId == request.auth.uid
+        && docId == request.auth.uid + '_' + request.resource.data.date
+        && isValidDailyJournal(request.resource.data, docId);
+      allow update: if canWrite()
+        && isDocUserOwner()
+        && areImmutableFieldsUnchanged(['userId', 'date', 'createdAt', 'id'])
+        && request.resource.data.userId == resource.data.userId
+        && isValidDailyJournal(request.resource.data, docId);
+      allow delete: if canWrite() && isDocUserOwner();
+    }
+
+    // ===============================================================
+    // 6. Watchlists
+    // ===============================================================
+    match /watchlists/{id} {
+      allow read: if isDocUserOwner();
+      allow create: if canWrite()
+        && request.resource.data.userId == request.auth.uid
+        && isValidWatchlistItem(request.resource.data, id);
+      allow update: if canWrite()
+        && isDocUserOwner()
+        && areImmutableFieldsUnchanged(['userId', 'createdAt', 'id'])
+        && request.resource.data.userId == resource.data.userId
+        && isValidWatchlistItem(request.resource.data, id);
+      allow delete: if canWrite() && isDocUserOwner();
+    }
+
+    // ===============================================================
+    // 7. Mistake Logs
+    // ===============================================================
+    match /mistakes/{id} {
+      allow read: if isDocUserOwner();
+      allow create: if canWrite()
+        && request.resource.data.userId == request.auth.uid
+        && isValidMistakeLog(request.resource.data, id);
+      allow update: if canWrite()
+        && isDocUserOwner()
+        && areImmutableFieldsUnchanged(['userId', 'createdAt', 'id'])
+        && request.resource.data.userId == resource.data.userId
+        && isValidMistakeLog(request.resource.data, id);
+      allow delete: if canWrite() && isDocUserOwner();
+    }
+
+    // ===============================================================
+    // 8. Psychology Logs — Doc ID: {userId}_{date}
+    // ===============================================================
+    match /psychologyLogs/{docId} {
+      allow read: if isDocUserOwner();
+      allow create: if canWrite()
+        && request.resource.data.userId == request.auth.uid
+        && docId == request.auth.uid + '_' + request.resource.data.date
+        && isValidPsychologyLog(request.resource.data, docId);
+      allow update: if canWrite()
+        && isDocUserOwner()
+        && areImmutableFieldsUnchanged(['userId', 'date', 'createdAt', 'id'])
+        && request.resource.data.userId == resource.data.userId
+        && isValidPsychologyLog(request.resource.data, docId);
+      allow delete: if canWrite() && isDocUserOwner();
+    }
+
+    // ===============================================================
+    // 9. Generated Reports — server-created only
+    // ===============================================================
+    match /reports/{docId} {
+      allow read: if isDocUserOwner();
+      allow create, update: if false;
+      allow delete: if canWrite() && isDocUserOwner();
+    }
+
+    // ===============================================================
+    // 10. Notifications — server-created; owner may only toggle `read`
+    // ===============================================================
+    match /notifications/{id} {
+      allow read: if isDocUserOwner();
+      allow create, delete: if false;
+      allow update: if isDocUserOwner() && isValidNotificationReadUpdate();
+    }
+
+    // ===============================================================
+    // 11. User Settings — Doc ID: {uid}
+    // ===============================================================
+    match /settings/{uid} {
+      allow read: if isOwner(uid) && (resource == null || resource.data.userId == uid);
+      allow create: if canWrite()
+        && isOwner(uid)
+        && isValidSettings(request.resource.data, uid);
+      allow update: if canWrite()
+        && isOwner(uid)
+        && resource.data.userId == uid
+        && areImmutableFieldsUnchanged(['userId'])
+        && isValidSettings(request.resource.data, uid);
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // 12. Default Catch-All Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

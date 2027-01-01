@@ -1,0 +1,161 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  onAuthStateChanged,
+  setPersistence,
+  signInWithCustomToken,
+  signOut as fbSignOut,
+} from 'firebase/auth';
+import type { UserProfile, UserSettings } from '@tradebook/shared';
+import { auth, isFirebaseConfigured } from '@/lib/firebase';
+import { apiRequest } from '@/lib/api';
+
+interface AuthContextValue {
+  user: UserProfile | null;
+  settings: UserSettings | null;
+  currentBalance: number;
+  unreadNotifications: number;
+  loading: boolean;
+  firebaseReady: boolean;
+  login: (phone: string, password: string, rememberMe: boolean) => Promise<void>;
+  logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  refreshSettings: () => Promise<void>;
+  refreshBalance: () => Promise<void>;
+  refreshNotifications: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [settings, setSettings] = useState<UserSettings | null>(null);
+  const [currentBalance, setCurrentBalance] = useState<number>(0);
+  const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const refreshProfile = useCallback(async () => {
+    const res = await apiRequest<{ user: UserProfile }>('/api/auth/me');
+    setUser(res.user);
+  }, []);
+
+  const refreshSettings = useCallback(async () => {
+    const res = await apiRequest<{ settings: UserSettings }>('/api/settings');
+    setSettings(res.settings);
+  }, []);
+
+  const refreshBalance = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ currentAccountBalance: number }>('/api/analytics/dashboard');
+      setCurrentBalance(res.currentAccountBalance ?? 0);
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ unreadCount: number }>('/api/notifications');
+      setUnreadNotifications(res.unreadCount ?? 0);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!auth || !isFirebaseConfigured) {
+      setLoading(false);
+      return;
+    }
+
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setUser(null);
+        setSettings(null);
+        setCurrentBalance(0);
+        setUnreadNotifications(0);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        await Promise.all([
+          refreshProfile(),
+          refreshSettings(),
+          refreshBalance(),
+          refreshNotifications(),
+        ]);
+      } catch (err) {
+        console.warn('Session sync failed:', err);
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    return () => unsub();
+  }, [refreshBalance, refreshNotifications, refreshProfile, refreshSettings]);
+
+  const login = async (phone: string, password: string, rememberMe: boolean) => {
+    if (!auth) {
+      throw new Error('Firebase Web SDK is not configured. Check frontend/.env.');
+    }
+
+    const res = await apiRequest<{ customToken: string; user: UserProfile }>('/api/auth/login', {
+      method: 'POST',
+      skipAuth: true,
+      body: JSON.stringify({ phone, password, rememberMe }),
+    });
+
+    await setPersistence(
+      auth,
+      rememberMe ? browserLocalPersistence : browserSessionPersistence,
+    );
+    await signInWithCustomToken(auth, res.customToken);
+    setUser(res.user);
+    await Promise.all([refreshSettings(), refreshBalance(), refreshNotifications()]);
+  };
+
+  const logout = async () => {
+    try {
+      if (auth?.currentUser) {
+        await apiRequest('/api/auth/logout', { method: 'POST' });
+      }
+    } catch {
+      // Proceed with local sign-out even if server revoke call fails
+    }
+    if (auth) {
+      await fbSignOut(auth);
+    }
+    setUser(null);
+    setSettings(null);
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        settings,
+        currentBalance,
+        unreadNotifications,
+        loading,
+        firebaseReady: isFirebaseConfigured,
+        login,
+        logout,
+        refreshProfile,
+        refreshSettings,
+        refreshBalance,
+        refreshNotifications,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = (): AuthContextValue => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+};

@@ -1,0 +1,26 @@
+{
+  "name": "zahid-tradebook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zahid TradeBook — Premium Trading Journal, Analytics & Reporting Platform",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run build --workspace=shared && concurrently -n api,web -c emerald,cyan \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
+    "dev:backend": "npm run build --workspace=shared && npm run dev --workspace=backend",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "build": "npm run build --workspace=shared && npm run build --workspace=backend && npm run build --workspace=frontend",
+    "typecheck": "npm run typecheck --workspace=shared && npm run typecheck --workspace=backend && npm run typecheck --workspace=frontend",
+    "test": "npm run build --workspace=shared && npm test --workspace=shared && npm test --workspace=backend",
+    "seed": "npm run build --workspace=shared && npm run seed --workspace=backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

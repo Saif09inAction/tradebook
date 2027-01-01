@@ -1,0 +1,89 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { AppShell } from '@/components/layout/AppShell';
+import { LoginPage } from '@/pages/LoginPage';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { TradeJournalPage } from '@/pages/TradeJournalPage';
+import { AddTradePage } from '@/pages/AddTradePage';
+import { DailyJournalPage } from '@/pages/DailyJournalPage';
+import { CalendarPage } from '@/pages/CalendarPage';
+import { AnalyticsPage } from '@/pages/AnalyticsPage';
+import { TradingPsychologyPage } from '@/pages/TradingPsychologyPage';
+import { MistakeTrackerPage } from '@/pages/MistakeTrackerPage';
+import { WatchlistPage } from '@/pages/WatchlistPage';
+import { ReportsPage } from '@/pages/ReportsPage';
+import { InsightsPage } from '@/pages/InsightsPage';
+import { SettingsPage } from '@/pages/SettingsPage';
+
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#07080a]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-7 w-7 animate-spin text-emerald-400" />
+          <span className="text-xs text-zinc-400">Loading Zahid TradeBook...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <>{children}</>;
+};
+
+const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (user) return <Navigate to="/" replace />;
+  return <>{children}</>;
+};
+
+export const App: React.FC = () => (
+  <AuthProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <PublicOnlyRoute>
+              <LoginPage />
+            </PublicOnlyRoute>
+          }
+        />
+
+        <Route
+          element={
+            <ProtectedRoute>
+              <AppShell />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/journal" element={<TradeJournalPage />} />
+          <Route path="/daily-journal" element={<DailyJournalPage />} />
+          <Route path="/add-trade" element={<AddTradePage />} />
+          <Route path="/edit-trade/:id" element={<AddTradePage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/psychology" element={<TradingPsychologyPage />} />
+          <Route path="/mistakes" element={<MistakeTrackerPage />} />
+          <Route path="/watchlist" element={<WatchlistPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  </AuthProvider>
+);
+
+export default App;
