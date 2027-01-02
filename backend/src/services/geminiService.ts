@@ -11,6 +11,7 @@ import {
   type Trade,
 } from '@tradebook/shared';
 import { env } from '../config/env.js';
+import { fetchLiveMarketContextForQuestion } from './marketDataService.js';
 
 export const isGeminiEnabled = (): boolean => Boolean(env.GEMINI_API_KEY?.trim());
 
@@ -96,11 +97,14 @@ export const enhanceInsightWithGemini = async (params: {
     return { ...params.baseAnswer, aiEnhanced: false };
   }
 
-  const metrics = calculateDashboardMetrics(params.trades, params.startingCapital);
-  const breakdown = buildBehavioralBreakdown(params.trades);
-  const mistakes = analyzeMistakes(params.mistakeLogs, params.trades);
-  const monthly = buildMonthlyPnL(params.trades);
-  const patterns = detectBehavioralPatterns(params.trades, params.maxTradesPerDay ?? 6);
+  const [metrics, breakdown, mistakes, monthly, patterns, liveMarket] = await Promise.all([
+    Promise.resolve(calculateDashboardMetrics(params.trades, params.startingCapital)),
+    Promise.resolve(buildBehavioralBreakdown(params.trades)),
+    Promise.resolve(analyzeMistakes(params.mistakeLogs, params.trades)),
+    Promise.resolve(buildMonthlyPnL(params.trades)),
+    Promise.resolve(detectBehavioralPatterns(params.trades, params.maxTradesPerDay ?? 6)),
+    fetchLiveMarketContextForQuestion(params.question),
+  ]);
 
   // Strictly anonymized statistical context
   const statsSnapshot = {
@@ -158,26 +162,48 @@ export const enhanceInsightWithGemini = async (params: {
 
   const systemPrompt =
     'You are an objective, intelligent trading journal assistant inside Zahid TradeBook. ' +
-    `Always format money using ${currencySymbol} (${params.currency}), never another currency symbol. ` +
-    'For questions about the user\'s trading performance, mistakes, strategies, or P/L, strictly use the provided JSON statistics and never invent personal trade numbers. ' +
-    'For general market, stock-concept, or trading-education questions (when not about personal stats), give a clear, honest educational explanation and note that you do not have live market prices. ' +
+    `Always format the user's personal P/L using ${currencySymbol} (${params.currency}), never another currency symbol. ` +
+    'For questions about the user\'s trading performance, mistakes, strategies, or P/L, strictly use the provided JSON journal statistics and never invent personal trade numbers. ' +
+    'When live market quote data is provided in the prompt, use those exact latest prices, changes, day high/low, and market timestamps — do NOT say you lack live market prices when quotes are provided! ' +
+    'For general market or stock questions where quotes were not found, give a clear, honest educational answer. ' +
     'Never give buy/sell trade signals or financial advice. Keep answers crisp, structured, and concise (3–6 sentences).';
+
+  const marketSection = liveMarket
+    ? `\n\nLatest market data (fetched ${liveMarket.fetchedAt}):\n${JSON.stringify(liveMarket)}`
+    : '';
 
   const userPrompt =
     `Question: ${params.question}\n\n` +
     `Baseline deterministic answer: ${params.baseAnswer.answer}\n\n` +
-    `Anonymized trading statistics:\n${JSON.stringify(statsSnapshot)}`;
+    `Anonymized trading statistics:\n${JSON.stringify(statsSnapshot)}` +
+    marketSection;
 
   const aiText = await callGemini(systemPrompt, userPrompt);
   if (!aiText) {
     return { ...params.baseAnswer, aiEnhanced: false };
   }
 
+  const liveHighlights =
+    liveMarket && liveMarket.quotes.length > 0
+      ? liveMarket.quotes.slice(0, 3).map((q) => {
+          const sym = q.currency === 'INR' ? '₹' : q.currency === 'USD' ? '$' : `${q.currency} `;
+          const chg = q.changePct !== null ? ` (${q.changePct >= 0 ? '+' : ''}${q.changePct}%)` : '';
+          return {
+            label: q.symbol,
+            value: `${sym}${q.price.toLocaleString()}${chg}`,
+            tone: (q.changePct ?? 0) > 0 ? ('positive' as const) : (q.changePct ?? 0) < 0 ? ('negative' as const) : ('neutral' as const),
+          };
+        })
+      : [];
+
   return {
     ...params.baseAnswer,
     answer: aiText,
+    highlights: liveHighlights.length > 0 ? liveHighlights : params.baseAnswer.highlights,
     disclaimer:
-      'Enhanced by Gemini AI using verified deterministic statistics. Journal analysis only — not financial advice.',
+      liveMarket && liveMarket.quotes.length > 0
+        ? 'Enhanced by Gemini AI with live market quotes (free public feed; may be briefly delayed). Not financial advice.'
+        : 'Enhanced by Gemini AI using verified deterministic statistics. Journal analysis only — not financial advice.',
     aiEnhanced: true,
   };
 };
