@@ -21,6 +21,15 @@ const callGemini = async (systemPrompt: string, userPrompt: string): Promise<str
   const model = env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+  // Only pass thinkingConfig on models that require bounding thinking tokens
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.35,
+    maxOutputTokens: 600,
+  };
+  if (!model.includes('lite')) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20000);
@@ -39,18 +48,15 @@ const callGemini = async (systemPrompt: string, userPrompt: string): Promise<str
             parts: [{ text: userPrompt }],
           },
         ],
-        generationConfig: {
-          temperature: 0.35,
-          maxOutputTokens: 600,
-          thinkingConfig: { thinkingBudget: 0 },
-        },
+        generationConfig,
       }),
     });
 
     clearTimeout(timer);
 
     if (!res.ok) {
-      console.warn(`[Gemini] API responded ${res.status} — falling back to deterministic engine.`);
+      const errBody = await res.text().catch(() => '');
+      console.warn(`[Gemini] API responded ${res.status}: ${errBody.slice(0, 300)}`);
       return null;
     }
 
@@ -139,10 +145,23 @@ export const enhanceInsightWithGemini = async (params: {
     detectedPatterns: patterns.map((p) => ({ title: p.title, evidence: p.evidence })),
   };
 
+  const currencySymbol =
+    params.currency === 'INR'
+      ? '₹'
+      : params.currency === 'USD'
+        ? '$'
+        : params.currency === 'EUR'
+          ? '€'
+          : params.currency === 'GBP'
+            ? '£'
+            : `${params.currency} `;
+
   const systemPrompt =
-    'You are a strict, objective trading journal analyst inside Zahid TradeBook. ' +
-    'Answer ONLY using the provided JSON statistics. Never invent numbers, never predict markets, and never give buy/sell trade signals or financial advice. ' +
-    'Write concisely (3–5 clear sentences), referencing exact figures and giving one practical discipline-focused takeaway.';
+    'You are an objective, intelligent trading journal assistant inside Zahid TradeBook. ' +
+    `Always format money using ${currencySymbol} (${params.currency}), never another currency symbol. ` +
+    'For questions about the user\'s trading performance, mistakes, strategies, or P/L, strictly use the provided JSON statistics and never invent personal trade numbers. ' +
+    'For general market, stock-concept, or trading-education questions (when not about personal stats), give a clear, honest educational explanation and note that you do not have live market prices. ' +
+    'Never give buy/sell trade signals or financial advice. Keep answers crisp, structured, and concise (3–6 sentences).';
 
   const userPrompt =
     `Question: ${params.question}\n\n` +

@@ -50,7 +50,7 @@ export const InsightsPage: React.FC = () => {
           <Sparkles className="h-5 w-5 text-emerald-400" /> Zahid's Trading Insights
         </h1>
         <p className="text-xs text-zinc-400 mt-0.5">
-          Deterministic journal analyst — answers strictly from your recorded trades and mistake logs
+          AI-powered trading journal analyst (Gemini AI + verified TradeBook stats)
         </p>
       </div>
 
