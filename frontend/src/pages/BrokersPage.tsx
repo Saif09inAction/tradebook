@@ -61,6 +61,7 @@ export const BrokersPage: React.FC = () => {
   const [apiKey, setApiKey] = useState('');
   const [clientId, setClientId] = useState('');
   const [accessToken, setAccessToken] = useState('');
+  const [sandbox, setSandbox] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [oauthStarting, setOauthStarting] = useState<BrokerId | null>(null);
@@ -120,6 +121,7 @@ export const BrokersPage: React.FC = () => {
     setApiKey('');
     setClientId('');
     setAccessToken('');
+    setSandbox(false);
     setErr(null);
   };
 
@@ -137,6 +139,7 @@ export const BrokersPage: React.FC = () => {
           apiKey: apiKey.trim(),
           clientId: clientId.trim(),
           accessToken: accessToken.trim(),
+          sandbox: activeBroker.id === 'dhan' ? sandbox : false,
         }),
       });
       setActiveBroker(null);
@@ -365,14 +368,25 @@ export const BrokersPage: React.FC = () => {
               </DialogHeader>
 
               <form onSubmit={handleConnectManual} className="space-y-3.5">
+                {activeBroker.id === 'dhan' && (
+                  <label className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-zinc-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={sandbox}
+                      onChange={(e) => setSandbox(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-emerald-500"
+                    />
+                    <span>Use DhanHQ Sandbox (<code className="font-mono text-[10px] text-emerald-400">cloud.dhanhq.co</code>)</span>
+                  </label>
+                )}
                 {activeBroker.needsClientId && (
                   <div className="space-y-1.5">
-                    <Label>Client ID *</Label>
+                    <Label>Client ID {activeBroker.id === 'dhan' && sandbox ? '(Optional in Sandbox)' : '*'}</Label>
                     <Input
                       placeholder="Your broker Client ID"
                       value={clientId}
                       onChange={(e) => setClientId(e.target.value)}
-                      required
+                      required={!(activeBroker.id === 'dhan' && sandbox)}
                     />
                   </div>
                 )}

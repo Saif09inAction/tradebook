@@ -32,6 +32,7 @@ export interface StoredBrokerConnection {
   broker: BrokerId;
   label: string;
   clientIdMasked: string;
+  sandbox?: boolean;
   encryptedApiKey?: string;
   encryptedAccessToken: string;
   encryptedClientId?: string;
@@ -132,17 +133,47 @@ const brokerFetch = async (url: string, headers: Record<string, string>): Promis
   }
 };
 
+export const validateDhanToken = async (
+  accessToken: string,
+  sandbox = false,
+): Promise<{ dhanClientId?: string; tokenValidity?: string }> => {
+  const baseUrl = sandbox ? 'https://sandbox.dhan.co/v2' : 'https://api.dhan.co/v2';
+  const res = await brokerFetch(`${baseUrl}/profile`, {
+    'access-token': accessToken,
+  });
+  if (res.status === 401 || res.status === 403) {
+    throw new AppError(
+      401,
+      'INVALID_BROKER_TOKEN',
+      `Invalid or expired Dhan ${sandbox ? 'Sandbox' : 'Live'} access token.`,
+    );
+  }
+  if (!res.ok) {
+    // Some sandbox environments may not expose /profile; don't block valid tokens on 404
+    if (sandbox && res.status === 404) return {};
+    const body = await res.text().catch(() => '');
+    throw new AppError(
+      502,
+      'BROKER_API_ERROR',
+      `Could not verify Dhan token (HTTP ${res.status}). ${body.slice(0, 120)}`,
+    );
+  }
+  const json = (await res.json()) as { dhanClientId?: string; tokenValidity?: string };
+  return json;
+};
+
 /**
  * Fetches executed trades from the broker's official READ-ONLY tradebook API.
  */
 const fetchFillsFromBroker = async (
   broker: BrokerId,
-  creds: { apiKey?: string; clientId?: string; accessToken: string },
+  creds: { apiKey?: string; clientId?: string; accessToken: string; sandbox?: boolean },
 ): Promise<RawBrokerFill[]> => {
   let res: Response;
 
   if (broker === 'dhan') {
-    res = await brokerFetch('https://api.dhan.co/v2/trades', {
+    const baseUrl = creds.sandbox ? 'https://sandbox.dhan.co/v2' : 'https://api.dhan.co/v2';
+    res = await brokerFetch(`${baseUrl}/trades`, {
       'access-token': creds.accessToken,
       ...(creds.clientId ? { 'client-id': creds.clientId } : {}),
     });
@@ -355,6 +386,7 @@ export const syncBrokerTradesForWorkspace = async (
   const conn = connSnap.data() as StoredBrokerConnection;
   const creds = {
     accessToken: decryptSecret(conn.encryptedAccessToken),
+    sandbox: Boolean(conn.sandbox),
     ...(conn.encryptedApiKey ? { apiKey: decryptSecret(conn.encryptedApiKey) } : {}),
     ...(conn.encryptedClientId ? { clientId: decryptSecret(conn.encryptedClientId) } : {}),
   };

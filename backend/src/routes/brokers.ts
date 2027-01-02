@@ -10,6 +10,7 @@ import {
   BROKER_CONNECTIONS_COLLECTION,
   BROKER_META,
   syncBrokerTradesForWorkspace,
+  validateDhanToken,
   type StoredBrokerConnection,
 } from '../services/brokerSyncService.js';
 import {
@@ -29,6 +30,7 @@ const connectBrokerSchema = z.object({
   apiKey: z.string().trim().max(256).optional().default(''),
   clientId: z.string().trim().max(128).optional().default(''),
   accessToken: z.string().trim().min(10, 'Enter a valid read-only access token').max(2048),
+  sandbox: z.boolean().optional().default(false),
 });
 
 const toPublic = (doc: StoredBrokerConnection): BrokerConnectionPublic => ({
@@ -118,33 +120,44 @@ brokersRouter.post(
   async (req, res, next) => {
     try {
       const workspaceId = req.user!.workspaceId;
-      const { broker, apiKey, clientId, accessToken } = req.body as {
+      const { broker, apiKey, clientId, accessToken, sandbox } = req.body as {
         broker: BrokerId;
         apiKey: string;
         clientId: string;
         accessToken: string;
+        sandbox: boolean;
       };
       const meta = BROKER_META[broker];
 
       if (meta.needsApiKey && !apiKey) {
         throw new AppError(400, 'MISSING_API_KEY', `${meta.name} requires an API Key / App ID.`);
       }
-      if (meta.needsClientId && !clientId) {
+      if (meta.needsClientId && !clientId && !sandbox) {
         throw new AppError(400, 'MISSING_CLIENT_ID', `${meta.name} requires a Client ID.`);
+      }
+
+      // Immediately verify Dhan access token via official /v2/profile endpoint
+      let resolvedClientId = clientId;
+      if (broker === 'dhan') {
+        const profile = await validateDhanToken(accessToken, sandbox);
+        if (profile.dhanClientId && !resolvedClientId) {
+          resolvedClientId = profile.dhanClientId;
+        }
       }
 
       const docId = `${workspaceId}_${broker}`;
       const now = new Date().toISOString();
-      const maskedSource = clientId || apiKey || accessToken;
+      const maskedSource = resolvedClientId || apiKey || accessToken;
 
       const record: StoredBrokerConnection = {
         id: docId,
         workspaceId,
         broker,
-        label: meta.name,
+        label: sandbox ? `${meta.name} (Sandbox)` : meta.name,
         clientIdMasked: maskSecret(maskedSource),
+        sandbox,
         ...(apiKey ? { encryptedApiKey: encryptSecret(apiKey) } : {}),
-        ...(clientId ? { encryptedClientId: encryptSecret(clientId) } : {}),
+        ...(resolvedClientId ? { encryptedClientId: encryptSecret(resolvedClientId) } : {}),
         encryptedAccessToken: encryptSecret(accessToken),
         status: 'connected',
         updatedAt: now,
