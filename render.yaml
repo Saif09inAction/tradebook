@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: zahid-tradebook-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci && npm run build --workspace=shared && npm run build --workspace=backend
+    startCommand: npm run start --workspace=backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FIREBASE_PROJECT_ID
+        value: zahid-tradebook
+      - key: FIREBASE_STORAGE_BUCKET
+        value: zahid-tradebook.firebasestorage.app
+      - key: FRONTEND_ORIGIN
+        value: https://zahid-tradebook.web.app,https://zahid-tradebook.firebaseapp.com
+      - key: DEV_EXPOSE_RESET_CODE
+        value: "false"
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { env } from './config/env.js';
+import { env, isProd } from './config/env.js';
 import { getFirebaseInitError, isFirebaseAdminReady } from './config/firebase.js';
 import { isGeminiEnabled } from './services/geminiService.js';
 import { apiRateLimiter } from './middleware/rateLimit.js';
@@ -29,10 +29,13 @@ app.use(
 );
 
 const allowedOrigins = env.FRONTEND_ORIGIN.split(',').map((o) => o.trim());
+const isLocalDevOrigin = (origin: string) =>
+  !isProd && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || isLocalDevOrigin(origin)) {
         callback(null, true);
         return;
       }
