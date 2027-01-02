@@ -327,16 +327,18 @@ export const AppShell: React.FC = () => {
               </span>
             </div>
 
-            <form onSubmit={handleSearch} className="hidden lg:flex items-center relative ml-4">
-              <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search symbol, strategy, notes..."
-                className="h-8 w-[260px] rounded-lg border border-white/[0.08] bg-white/[0.03] pl-8 pr-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/50"
-              />
-            </form>
+            {!isOwner && (
+              <form onSubmit={handleSearch} className="hidden lg:flex items-center relative ml-4">
+                <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search symbol, strategy, notes..."
+                  className="h-8 w-[260px] rounded-lg border border-white/[0.08] bg-white/[0.03] pl-8 pr-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-emerald-500/50"
+                />
+              </form>
+            )}
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">

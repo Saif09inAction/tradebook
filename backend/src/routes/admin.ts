@@ -5,7 +5,7 @@ import {
   updateUserAdminSchema,
   type UserProfile,
 } from '@tradebook/shared';
-import { getAdminAuth, getDb } from '../config/firebase.js';
+import { getAdminAuth, getBucket, getDb } from '../config/firebase.js';
 import { requireAuth, requireRoles } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { AppError } from '../middleware/errorHandler.js';
@@ -231,6 +231,160 @@ adminRouter.post(
     }
   },
 );
+
+// GET /api/admin/master/storage — OWNER ONLY: per-workspace Firestore & Storage byte usage (ZERO private contents!)
+adminRouter.get('/master/storage', requireRoles('owner'), async (_req, res, next) => {
+  try {
+    const db = getDb();
+    const userSnap = await db.collection(COLLECTIONS.users).get();
+    const users = userSnap.docs.map(sanitizeUserMeta);
+
+    const workspaceInfo = new Map<
+      string,
+      {
+        workspaceId: string;
+        ownerName: string;
+        ownerContact: string;
+        role: string;
+        docCount: number;
+        firestoreBytes: number;
+        storageFiles: number;
+        storageBytes: number;
+        collections: Record<string, number>;
+      }
+    >();
+
+    const uidToWs = new Map<string, string>();
+    for (const u of users) {
+      const wsId = u.workspaceId || u.uid;
+      uidToWs.set(u.uid, wsId);
+      if (!workspaceInfo.has(wsId) && u.uid === wsId) {
+        workspaceInfo.set(wsId, {
+          workspaceId: wsId,
+          ownerName: u.displayName,
+          ownerContact: u.phone || u.email || '—',
+          role: u.role,
+          docCount: 0,
+          firestoreBytes: 0,
+          storageFiles: 0,
+          storageBytes: 0,
+          collections: {},
+        });
+      }
+    }
+
+    const trackedCollections = [
+      COLLECTIONS.trades,
+      COLLECTIONS.dailyJournals,
+      COLLECTIONS.watchlists,
+      COLLECTIONS.mistakes,
+      COLLECTIONS.psychologyLogs,
+      COLLECTIONS.reports,
+      COLLECTIONS.notifications,
+      COLLECTIONS.settings,
+      COLLECTIONS.users,
+    ];
+
+    let totalDocs = 0;
+    let totalFirestoreBytes = 0;
+
+    for (const colName of trackedCollections) {
+      const snap = await db.collection(colName).get();
+      for (const d of snap.docs) {
+        const raw = d.data() as { userId?: string; workspaceId?: string };
+        // Measure serialized byte length only — NEVER inspect or return document contents
+        const bytes = Buffer.byteLength(JSON.stringify(raw), 'utf8') + d.id.length + colName.length + 32;
+        totalDocs += 1;
+        totalFirestoreBytes += bytes;
+
+        const targetOwner =
+          colName === COLLECTIONS.users
+            ? raw.workspaceId || d.id
+            : colName === COLLECTIONS.settings
+              ? d.id
+              : raw.userId
+                ? uidToWs.get(raw.userId) || raw.userId
+                : null;
+
+        if (targetOwner) {
+          let ws = workspaceInfo.get(targetOwner);
+          if (!ws) {
+            ws = {
+              workspaceId: targetOwner,
+              ownerName: 'Deleted / Orphaned',
+              ownerContact: targetOwner.slice(0, 10),
+              role: 'unknown',
+              docCount: 0,
+              firestoreBytes: 0,
+              storageFiles: 0,
+              storageBytes: 0,
+              collections: {},
+            };
+            workspaceInfo.set(targetOwner, ws);
+          }
+          ws.docCount += 1;
+          ws.firestoreBytes += bytes;
+          ws.collections[colName] = (ws.collections[colName] ?? 0) + 1;
+        }
+      }
+    }
+
+    // Measure platform auditLogs size
+    let auditDocs = 0;
+    let auditBytes = 0;
+    const auditSnap = await db.collection('auditLogs').get();
+    for (const d of auditSnap.docs) {
+      auditDocs += 1;
+      auditBytes += Buffer.byteLength(JSON.stringify(d.data()), 'utf8') + 32;
+    }
+    totalDocs += auditDocs;
+    totalFirestoreBytes += auditBytes;
+
+    // Measure Firebase Storage files safely (if Storage bucket is enabled)
+    let totalStorageFiles = 0;
+    let totalStorageBytes = 0;
+    let storageAvailable = true;
+    try {
+      const [files] = await getBucket().getFiles({ prefix: 'users/' });
+      for (const f of files) {
+        const size = Number(f.metadata.size || 0);
+        totalStorageFiles += 1;
+        totalStorageBytes += size;
+        const parts = f.name.split('/');
+        const wsUid = parts[1];
+        const wsId = wsUid ? uidToWs.get(wsUid) || wsUid : null;
+        if (wsId && workspaceInfo.has(wsId)) {
+          const ws = workspaceInfo.get(wsId)!;
+          ws.storageFiles += 1;
+          ws.storageBytes += size;
+        }
+      }
+    } catch {
+      storageAvailable = false;
+    }
+
+    const workspaces = Array.from(workspaceInfo.values()).sort(
+      (a, b) => b.firestoreBytes + b.storageBytes - (a.firestoreBytes + a.storageBytes),
+    );
+
+    res.json({
+      totals: {
+        totalDocs,
+        totalFirestoreBytes,
+        firestoreFreeLimitBytes: 1024 * 1024 * 1024, // 1 GiB Spark free tier
+        totalStorageFiles,
+        totalStorageBytes,
+        storageFreeLimitBytes: 5 * 1024 * 1024 * 1024, // 5 GiB Spark free tier
+        storageAvailable,
+        auditDocs,
+        auditBytes,
+      },
+      workspaces,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // GET /api/admin/master/export-csv — OWNER ONLY: metadata CSV (zero private trading data)
 adminRouter.get('/master/export-csv', requireRoles('owner'), async (_req, res, next) => {

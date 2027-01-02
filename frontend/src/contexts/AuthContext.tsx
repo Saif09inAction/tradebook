@@ -106,12 +106,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       try {
-        await Promise.all([
-          refreshProfile(),
-          refreshSettings(),
-          refreshBalance(),
-          refreshNotifications(),
-        ]);
+        const me = await apiRequest<{ user: UserProfile }>('/api/auth/me');
+        setUser(me.user);
+        if (me.user.role === 'owner') {
+          await refreshNotifications();
+        } else {
+          await Promise.all([
+            refreshSettings(),
+            refreshBalance(),
+            refreshNotifications(),
+          ]);
+        }
       } catch (err) {
         console.warn('Session sync failed:', err);
         setUser(null);

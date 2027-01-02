@@ -31,6 +31,8 @@ import {
   Sliders,
   LogOut,
   TrendingUp,
+  HardDrive,
+  RefreshCw,
 } from 'lucide-react';
 import type { AuditLogEntry, PlatformConfig, UserProfile, UserRole } from '@tradebook/shared';
 import { apiDownload, apiRequest } from '@/lib/api';
@@ -77,10 +79,45 @@ interface MasterOverviewResponse {
   config: PlatformConfig;
 }
 
+interface StorageUsageResponse {
+  totals: {
+    totalDocs: number;
+    totalFirestoreBytes: number;
+    firestoreFreeLimitBytes: number;
+    totalStorageFiles: number;
+    totalStorageBytes: number;
+    storageFreeLimitBytes: number;
+    storageAvailable: boolean;
+    auditDocs: number;
+    auditBytes: number;
+  };
+  workspaces: Array<{
+    workspaceId: string;
+    ownerName: string;
+    ownerContact: string;
+    role: string;
+    docCount: number;
+    firestoreBytes: number;
+    storageFiles: number;
+    storageBytes: number;
+    collections: Record<string, number>;
+  }>;
+}
+
+const formatBytes = (bytes: number): string => {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(2)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(3)} GB`;
+};
+
 export const MasterDashboardPage: React.FC = () => {
   const { user: currentUser, refreshPlatformConfig, refreshProfile, logout } = useAuth();
   const [data, setData] = useState<MasterOverviewResponse | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [storageUsage, setStorageUsage] = useState<StorageUsageResponse | null>(null);
+  const [loadingStorage, setLoadingStorage] = useState(false);
   const [configDraft, setConfigDraft] = useState<PlatformConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -156,8 +193,21 @@ export const MasterDashboardPage: React.FC = () => {
     }
   };
 
+  const loadStorage = async () => {
+    setLoadingStorage(true);
+    try {
+      const res = await apiRequest<StorageUsageResponse>('/api/admin/master/storage');
+      setStorageUsage(res);
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Failed to measure Firebase usage.');
+    } finally {
+      setLoadingStorage(false);
+    }
+  };
+
   useEffect(() => {
     void loadAll();
+    void loadStorage();
   }, []);
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -470,6 +520,9 @@ export const MasterDashboardPage: React.FC = () => {
           </TabsTrigger>
           <TabsTrigger value="audit">
             <History className="h-3.5 w-3.5 mr-1.5" /> Audit Log
+          </TabsTrigger>
+          <TabsTrigger value="storage">
+            <HardDrive className="h-3.5 w-3.5 mr-1.5" /> Firebase Usage
           </TabsTrigger>
           <TabsTrigger value="account">
             <Lock className="h-3.5 w-3.5 mr-1.5" /> Owner Account
@@ -870,6 +923,135 @@ export const MasterDashboardPage: React.FC = () => {
               </table>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* TAB 4B: Firebase Usage */}
+        <TabsContent value="storage" className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-white">Firebase Data &amp; Storage Usage</h2>
+              <p className="text-xs text-zinc-400">
+                Measured strictly by document counts &amp; byte sizes — private trade contents are never read or returned
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={loadStorage} disabled={loadingStorage}>
+              <RefreshCw className={cn('h-3.5 w-3.5', loadingStorage && 'animate-spin')} />
+              {loadingStorage ? 'Measuring...' : 'Refresh Usage'}
+            </Button>
+          </div>
+
+          {storageUsage && (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Cloud Firestore Database</CardTitle>
+                    <CardDescription>
+                      {storageUsage.totals.totalDocs.toLocaleString()} documents (incl. {storageUsage.totals.auditDocs} audit logs)
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2.5">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-2xl font-bold text-emerald-400 num">
+                        {formatBytes(storageUsage.totals.totalFirestoreBytes)}
+                      </span>
+                      <span className="text-xs text-zinc-500">
+                        of 1 GB free tier ({((storageUsage.totals.totalFirestoreBytes / storageUsage.totals.firestoreFreeLimitBytes) * 100).toFixed(4)}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 rounded-full transition-all"
+                        style={{
+                          width: `${Math.max(1, Math.min(100, (storageUsage.totals.totalFirestoreBytes / storageUsage.totals.firestoreFreeLimitBytes) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Firebase Storage (Screenshots &amp; Docs)</CardTitle>
+                    <CardDescription>
+                      {storageUsage.totals.storageAvailable
+                        ? `${storageUsage.totals.totalStorageFiles} uploaded file(s)`
+                        : 'Storage bucket not initialized or unavailable'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2.5">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-2xl font-bold text-sky-400 num">
+                        {formatBytes(storageUsage.totals.totalStorageBytes)}
+                      </span>
+                      <span className="text-xs text-zinc-500">
+                        of 5 GB free tier ({((storageUsage.totals.totalStorageBytes / storageUsage.totals.storageFreeLimitBytes) * 100).toFixed(4)}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className="h-full bg-sky-500 rounded-full transition-all"
+                        style={{
+                          width: `${storageUsage.totals.totalStorageBytes > 0 ? Math.max(1, Math.min(100, (storageUsage.totals.totalStorageBytes / storageUsage.totals.storageFreeLimitBytes) * 100)) : 0}%`,
+                        }}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Space Used Per Workspace</CardTitle>
+                  <CardDescription>Exact serialized byte sizes grouped by account</CardDescription>
+                </CardHeader>
+                <CardContent className="p-0 overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-y border-white/[0.06] text-[10px] uppercase text-zinc-500">
+                        <th className="py-2.5 px-4 text-left">Account</th>
+                        <th className="py-2.5 px-3 text-left">Role</th>
+                        <th className="py-2.5 px-3 text-right">Docs</th>
+                        <th className="py-2.5 px-3 text-right">Firestore</th>
+                        <th className="py-2.5 px-3 text-right">Files</th>
+                        <th className="py-2.5 px-3 text-right">Storage</th>
+                        <th className="py-2.5 px-4 text-right">Total Used</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.05]">
+                      {storageUsage.workspaces.map((ws) => {
+                        const combined = ws.firestoreBytes + ws.storageBytes;
+                        return (
+                          <tr key={ws.workspaceId}>
+                            <td className="py-2.5 px-4">
+                              <div className="font-medium text-zinc-100">{ws.ownerName}</div>
+                              <div className="text-[10px] text-zinc-500 num">{ws.ownerContact}</div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <Badge variant={ws.role === 'owner' ? 'default' : 'secondary'} className="uppercase text-[9px]">
+                                {ws.role}
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 px-3 text-right num text-zinc-300">{ws.docCount}</td>
+                            <td className="py-2.5 px-3 text-right num text-emerald-400 font-medium">
+                              {formatBytes(ws.firestoreBytes)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right num text-zinc-400">{ws.storageFiles}</td>
+                            <td className="py-2.5 px-3 text-right num text-sky-400">
+                              {formatBytes(ws.storageBytes)}
+                            </td>
+                            <td className="py-2.5 px-4 text-right num font-semibold text-white">
+                              {formatBytes(combined)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </CardContent>
+              </Card>
+            </>
+          )}
         </TabsContent>
 
         {/* TAB 5: Owner Account */}
