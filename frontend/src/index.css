@@ -32,12 +32,11 @@
 
   html,
   body {
-    overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
-    overscroll-behavior-y: none;
   }
 
   body {
+    overflow-x: clip;
     background-color: #07080a;
     background-image: radial-gradient(circle at top right, rgba(16, 185, 129, 0.05), transparent 40%),
       radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.03), transparent 40%);
@@ -46,8 +45,12 @@
     min-height: 100dvh;
   }
 
-  /* Prevent iOS auto-zoom when focusing inputs on mobile */
+  /* Mobile-only app polish */
   @media (max-width: 767px) {
+    html,
+    body {
+      overscroll-behavior-y: none;
+    }
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
     select,
     textarea {
