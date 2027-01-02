@@ -30,6 +30,14 @@ export const loginSchema = z.object({
   rememberMe: z.boolean().optional().default(true),
 });
 
+export const signupSchema = z.object({
+  displayName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(80),
+  phone: phoneSchema,
+  email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(128),
+  rememberMe: z.boolean().optional().default(true),
+});
+
 export const forgotPasswordSchema = z.object({
   phone: phoneSchema,
 });

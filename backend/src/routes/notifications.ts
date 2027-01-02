@@ -9,7 +9,7 @@ notificationsRouter.use(requireAuth);
 
 notificationsRouter.get('/', async (req, res, next) => {
   try {
-    const notifications = await listUserNotifications(req.user!.uid);
+    const notifications = await listUserNotifications(req.user!.workspaceId);
     const unreadCount = notifications.filter((n) => !n.read).length;
     res.json({ notifications, unreadCount });
   } catch (err) {
@@ -21,7 +21,7 @@ notificationsRouter.patch('/:id/read', async (req, res, next) => {
   try {
     const ref = getDb().collection(COLLECTIONS.notifications).doc(req.params.id);
     const snap = await ref.get();
-    if (!snap.exists || snap.data()?.userId !== req.user!.uid) {
+    if (!snap.exists || snap.data()?.userId !== req.user!.workspaceId) {
       throw new AppError(404, 'NOT_FOUND', 'Notification not found.');
     }
     await ref.update({ read: true });
@@ -35,7 +35,7 @@ notificationsRouter.post('/read-all', async (req, res, next) => {
   try {
     const snap = await getDb()
       .collection(COLLECTIONS.notifications)
-      .where('userId', '==', req.user!.uid)
+      .where('userId', '==', req.user!.workspaceId)
       .where('read', '==', false)
       .get();
 

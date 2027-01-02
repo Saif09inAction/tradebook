@@ -99,7 +99,7 @@ const buildTradeRecord = async (
 // GET /api/trades with search, filters, pagination
 tradesRouter.get('/', async (req, res, next) => {
   try {
-    const userId = req.user!.uid;
+    const userId = req.user!.workspaceId;
     const {
       from,
       to,
@@ -168,7 +168,7 @@ tradesRouter.get('/', async (req, res, next) => {
 tradesRouter.get('/export/csv', async (req, res, next) => {
   try {
     const { from, to } = req.query as Record<string, string | undefined>;
-    const trades = await listUserTrades(req.user!.uid, { from, to });
+    const trades = await listUserTrades(req.user!.workspaceId, { from, to });
 
     const headers = [
       'Date',
@@ -252,7 +252,7 @@ tradesRouter.get('/export/csv', async (req, res, next) => {
 // GET /api/trades/:id
 tradesRouter.get('/:id', async (req, res, next) => {
   try {
-    const trade = await getOwnedTrade(req.user!.uid, req.params.id);
+    const trade = await getOwnedTrade(req.user!.workspaceId, req.params.id);
     if (!trade) {
       throw new AppError(404, 'TRADE_NOT_FOUND', 'Trade not found.');
     }
@@ -269,7 +269,7 @@ tradesRouter.post(
   validateBody(tradeInputSchema),
   async (req, res, next) => {
     try {
-      const userId = req.user!.uid;
+      const userId = req.user!.workspaceId;
       const trade = await buildTradeRecord(userId, req.body);
       await getDb().collection(COLLECTIONS.trades).doc(trade.id).set(trade);
 
@@ -303,13 +303,13 @@ tradesRouter.put(
   validateBody(tradeInputSchema),
   async (req, res, next) => {
     try {
-      const existing = await getOwnedTrade(req.user!.uid, req.params.id);
+      const existing = await getOwnedTrade(req.user!.workspaceId, req.params.id);
       if (!existing) {
         throw new AppError(404, 'TRADE_NOT_FOUND', 'Trade not found.');
       }
 
       const updated = await buildTradeRecord(
-        req.user!.uid,
+        req.user!.workspaceId,
         req.body,
         existing.id,
         existing.createdAt,
@@ -325,7 +325,7 @@ tradesRouter.put(
 // POST /api/trades/:id/duplicate
 tradesRouter.post('/:id/duplicate', requireWriteAccess, async (req, res, next) => {
   try {
-    const existing = await getOwnedTrade(req.user!.uid, req.params.id);
+    const existing = await getOwnedTrade(req.user!.workspaceId, req.params.id);
     if (!existing) {
       throw new AppError(404, 'TRADE_NOT_FOUND', 'Trade not found.');
     }
@@ -350,7 +350,7 @@ tradesRouter.post('/:id/duplicate', requireWriteAccess, async (req, res, next) =
 // DELETE /api/trades/:id
 tradesRouter.delete('/:id', requireWriteAccess, async (req, res, next) => {
   try {
-    const existing = await getOwnedTrade(req.user!.uid, req.params.id);
+    const existing = await getOwnedTrade(req.user!.workspaceId, req.params.id);
     if (!existing) {
       throw new AppError(404, 'TRADE_NOT_FOUND', 'Trade not found.');
     }

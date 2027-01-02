@@ -27,6 +27,17 @@ export const resetRateLimiter = rateLimit({
   },
 });
 
+export const signupRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'RATE_LIMITED',
+    message: 'Too many accounts created from this network. Please try again later.',
+  },
+});
+
 export const apiRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   limit: 180,

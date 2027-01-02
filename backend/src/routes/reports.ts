@@ -55,7 +55,7 @@ const resolvePeriod = (type: ReportType, dateStr: string) => {
 
 reportsRouter.get('/', async (req, res, next) => {
   try {
-    const reports = await listUserReports(req.user!.uid);
+    const reports = await listUserReports(req.user!.workspaceId);
     res.json({ reports });
   } catch (err) {
     next(err);
@@ -68,7 +68,7 @@ reportsRouter.post(
   validateBody(reportRequestSchema),
   async (req, res, next) => {
     try {
-      const userId = req.user!.uid;
+      const userId = req.user!.workspaceId;
       const { type, date } = req.body as { type: ReportType; date: string };
       const { start, end } = resolvePeriod(type, date);
 
@@ -111,7 +111,7 @@ reportsRouter.delete('/:id', requireWriteAccess, async (req, res, next) => {
   try {
     const ref = getDb().collection(COLLECTIONS.reports).doc(req.params.id);
     const snap = await ref.get();
-    if (!snap.exists || snap.data()?.userId !== req.user!.uid) {
+    if (!snap.exists || snap.data()?.userId !== req.user!.workspaceId) {
       throw new AppError(404, 'REPORT_NOT_FOUND', 'Report not found.');
     }
     await ref.delete();

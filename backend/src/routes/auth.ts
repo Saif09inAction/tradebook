@@ -6,15 +6,17 @@ import {
   loginSchema,
   profileUpdateSchema,
   resetPasswordSchema,
+  signupSchema,
 } from '@tradebook/shared';
 import { env, isProd } from '../config/env.js';
 import { getAdminAuth, getDb } from '../config/firebase.js';
 import { ensureFirebaseReady, requireAuth } from '../middleware/auth.js';
-import { loginRateLimiter, resetRateLimiter } from '../middleware/rateLimit.js';
+import { loginRateLimiter, resetRateLimiter, signupRateLimiter } from '../middleware/rateLimit.js';
 import { validateBody } from '../middleware/validate.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
   createPasswordResetToken,
+  createUserAccount,
   loginWithPhonePassword,
   setUserPassword,
   verifyAndResetPassword,
@@ -34,6 +36,32 @@ authRouter.post(
       const { phone, password } = req.body;
       const result = await loginWithPhonePassword(phone, password);
       res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+authRouter.post(
+  '/signup',
+  ensureFirebaseReady,
+  signupRateLimiter,
+  validateBody(signupSchema),
+  async (req, res, next) => {
+    try {
+      const { displayName, phone, email, password } = req.body;
+      // Every self-registered user gets their own isolated workspace as workspace admin
+      const user = await createUserAccount({
+        displayName,
+        phone,
+        email: email || undefined,
+        password,
+        role: 'admin',
+      });
+      const customToken = await getAdminAuth().createCustomToken(user.uid, {
+        role: user.role,
+      });
+      res.status(201).json({ customToken, user });
     } catch (err) {
       next(err);
     }

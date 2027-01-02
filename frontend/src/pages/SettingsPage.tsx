@@ -665,33 +665,39 @@ export const SettingsPage: React.FC = () => {
                           </Badge>
                         </td>
                         <td className="py-2.5 px-4 text-right whitespace-nowrap space-x-1.5">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2.5 text-[11px]"
-                            onClick={() => openEditUser(u)}
-                          >
-                            <Pencil className="h-3 w-3" /> Edit
-                          </Button>
-                          {u.uid !== user?.uid && (
+                          {u.role === 'owner' && user?.role !== 'owner' ? (
+                            <Badge variant="warning" className="text-[10px]">
+                              <Shield className="h-3 w-3 mr-1" /> Protected
+                            </Badge>
+                          ) : (
                             <>
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-7 text-[11px]"
-                                onClick={() => toggleUserStatus(u)}
+                                className="h-7 px-2.5 text-[11px]"
+                                onClick={() => openEditUser(u)}
                               >
-                                {u.status === 'active' ? 'Disable' : 'Enable'}
+                                <Pencil className="h-3 w-3" /> Edit
                               </Button>
-                              {user?.role === 'owner' && (
-                                <button
-                                  type="button"
-                                  onClick={() => deleteUser(u.uid)}
-                                  className="text-zinc-500 hover:text-red-400 align-middle p-1"
-                                  title="Delete user"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5 inline" />
-                                </button>
+                              {u.uid !== user?.uid && u.role !== 'owner' && (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 text-[11px]"
+                                    onClick={() => toggleUserStatus(u)}
+                                  >
+                                    {u.status === 'active' ? 'Disable' : 'Enable'}
+                                  </Button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteUser(u.uid)}
+                                    className="text-zinc-500 hover:text-red-400 align-middle p-1"
+                                    title="Delete user"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5 inline" />
+                                  </button>
+                                </>
                               )}
                             </>
                           )}

@@ -19,6 +19,13 @@ interface AuthContextValue {
   loading: boolean;
   firebaseReady: boolean;
   login: (phone: string, password: string, rememberMe: boolean) => Promise<void>;
+  signup: (params: {
+    displayName: string;
+    phone: string;
+    email?: string;
+    password: string;
+    rememberMe: boolean;
+  }) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshSettings: () => Promise<void>;
@@ -117,6 +124,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await Promise.all([refreshSettings(), refreshBalance(), refreshNotifications()]);
   };
 
+  const signup = async (params: {
+    displayName: string;
+    phone: string;
+    email?: string;
+    password: string;
+    rememberMe: boolean;
+  }) => {
+    if (!auth) {
+      throw new Error('Firebase Web SDK is not configured. Check frontend/.env.');
+    }
+
+    const res = await apiRequest<{ customToken: string; user: UserProfile }>('/api/auth/signup', {
+      method: 'POST',
+      skipAuth: true,
+      body: JSON.stringify({
+        displayName: params.displayName,
+        phone: params.phone,
+        email: params.email || '',
+        password: params.password,
+        rememberMe: params.rememberMe,
+      }),
+    });
+
+    await setPersistence(
+      auth,
+      params.rememberMe ? browserLocalPersistence : browserSessionPersistence,
+    );
+    await signInWithCustomToken(auth, res.customToken);
+    setUser(res.user);
+    await Promise.all([refreshSettings(), refreshBalance(), refreshNotifications()]);
+  };
+
   const logout = async () => {
     try {
       if (auth?.currentUser) {
@@ -142,6 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         firebaseReady: isFirebaseConfigured,
         login,
+        signup,
         logout,
         refreshProfile,
         refreshSettings,

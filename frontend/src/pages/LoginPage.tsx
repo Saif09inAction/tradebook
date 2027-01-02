@@ -10,22 +10,28 @@ import {
   Loader2,
   ArrowLeft,
   CheckCircle2,
+  User as UserIcon,
+  Mail,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-type Mode = 'login' | 'forgot' | 'reset';
+type Mode = 'login' | 'signup' | 'forgot' | 'reset';
 
 export const LoginPage: React.FC = () => {
-  const { login, firebaseReady } = useAuth();
+  const { login, signup, firebaseReady } = useAuth();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<Mode>('login');
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -45,6 +51,39 @@ export const LoginPage: React.FC = () => {
       navigate('/', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfoMessage(null);
+    if (displayName.trim().length < 2) {
+      setError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await signup({
+        displayName: displayName.trim(),
+        phone,
+        email: email.trim() || undefined,
+        password,
+        rememberMe,
+      });
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create account.');
     } finally {
       setSubmitting(false);
     }
@@ -145,6 +184,43 @@ export const LoginPage: React.FC = () => {
             </div>
           )}
 
+          {(mode === 'login' || mode === 'signup') && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.04] p-1 border border-white/[0.07] mb-5">
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setInfoMessage(null);
+                  setMode('login');
+                }}
+                className={cn(
+                  'h-8 rounded-lg text-xs font-semibold transition-all',
+                  mode === 'login'
+                    ? 'bg-emerald-500 text-zinc-950 shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200',
+                )}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setInfoMessage(null);
+                  setMode('signup');
+                }}
+                className={cn(
+                  'h-8 rounded-lg text-xs font-semibold transition-all',
+                  mode === 'signup'
+                    ? 'bg-emerald-500 text-zinc-950 shadow-sm'
+                    : 'text-zinc-400 hover:text-zinc-200',
+                )}
+              >
+                Sign Up
+              </button>
+            </div>
+          )}
+
           {mode === 'login' && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
@@ -226,6 +302,114 @@ export const LoginPage: React.FC = () => {
                   </>
                 ) : (
                   'Sign In to Trade Book'
+                )}
+              </Button>
+            </form>
+          )}
+
+          {mode === 'signup' && (
+            <form onSubmit={handleSignup} className="space-y-3.5">
+              <div>
+                <h2 className="text-base font-semibold text-zinc-100">Create your account</h2>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Your private trading journal — completely isolated to you
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-name">Full Name</Label>
+                <div className="relative">
+                  <UserIcon className="h-4 w-4 text-zinc-500 absolute left-3 top-2.5" />
+                  <Input
+                    id="signup-name"
+                    placeholder="Enter your full name"
+                    className="pl-9 h-10"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    minLength={2}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-phone">Mobile Number</Label>
+                <div className="relative">
+                  <Smartphone className="h-4 w-4 text-zinc-500 absolute left-3 top-2.5" />
+                  <Input
+                    id="signup-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="Enter 10-digit mobile number"
+                    className="pl-9 h-10"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-email">Email (Optional)</Label>
+                <div className="relative">
+                  <Mail className="h-4 w-4 text-zinc-500 absolute left-3 top-2.5" />
+                  <Input
+                    id="signup-email"
+                    type="email"
+                    placeholder="you@example.com"
+                    className="pl-9 h-10"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="signup-pass">Password</Label>
+                  <Input
+                    id="signup-pass"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Min 6 chars"
+                    className="h-10"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={6}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="signup-confirm">Confirm Password</Label>
+                  <Input
+                    id="signup-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Re-enter password"
+                    className="h-10"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    minLength={6}
+                    required
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showPassword}
+                  onChange={(e) => setShowPassword(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-white/20 bg-transparent accent-emerald-500"
+                />
+                Show passwords
+              </label>
+
+              <Button type="submit" className="w-full h-10" disabled={submitting}>
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Creating account...
+                  </>
+                ) : (
+                  'Create Free Account'
                 )}
               </Button>
             </form>

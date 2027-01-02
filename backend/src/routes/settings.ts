@@ -19,7 +19,7 @@ settingsRouter.use(requireAuth);
 
 settingsRouter.get('/', async (req, res, next) => {
   try {
-    const settings = await getUserSettings(req.user!.uid);
+    const settings = await getUserSettings(req.user!.workspaceId);
     res.json({ settings });
   } catch (err) {
     next(err);
@@ -32,16 +32,16 @@ settingsRouter.put(
   validateBody(settingsUpdateSchema),
   async (req, res, next) => {
     try {
-      const current = await getUserSettings(req.user!.uid);
+      const current = await getUserSettings(req.user!.workspaceId);
       const updated: UserSettings = {
         ...current,
         ...req.body,
         defaultBrokerage: req.body.defaultBrokerage ?? current.defaultBrokerage,
         notifications: req.body.notifications ?? current.notifications,
-        userId: req.user!.uid,
+        userId: req.user!.workspaceId,
         updatedAt: new Date().toISOString(),
       };
-      await getDb().collection(COLLECTIONS.settings).doc(req.user!.uid).set(updated);
+      await getDb().collection(COLLECTIONS.settings).doc(req.user!.workspaceId).set(updated);
       res.json({ settings: updated });
     } catch (err) {
       next(err);
@@ -52,7 +52,7 @@ settingsRouter.put(
 // GET /api/settings/export — full personal JSON backup
 settingsRouter.get('/export', async (req, res, next) => {
   try {
-    const userId = req.user!.uid;
+    const userId = req.user!.workspaceId;
     const [settings, trades, dailyJournals, watchlists, mistakes, psychologyLogs, reports] =
       await Promise.all([
         getUserSettings(userId),

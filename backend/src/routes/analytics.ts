@@ -25,7 +25,7 @@ analyticsRouter.use(requireAuth);
 // GET /api/analytics/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD
 analyticsRouter.get('/dashboard', async (req, res, next) => {
   try {
-    const userId = req.user!.uid;
+    const userId = req.user!.workspaceId;
     const { from, to } = req.query as Record<string, string | undefined>;
     const [settings, allTrades] = await Promise.all([
       getUserSettings(userId),
@@ -74,7 +74,7 @@ analyticsRouter.get('/dashboard', async (req, res, next) => {
 // GET /api/analytics/calendar?year=2026&month=1
 analyticsRouter.get('/calendar', async (req, res, next) => {
   try {
-    const userId = req.user!.uid;
+    const userId = req.user!.workspaceId;
     const now = new Date();
     const year = Number.parseInt(String(req.query.year ?? now.getUTCFullYear()), 10);
     const month = Number.parseInt(String(req.query.month ?? now.getUTCMonth() + 1), 10);
@@ -191,7 +191,7 @@ analyticsRouter.post(
   validateBody(insightQuerySchema),
   async (req, res, next) => {
     try {
-      const userId = req.user!.uid;
+      const userId = req.user!.workspaceId;
       const [settings, trades, mistakes] = await Promise.all([
         getUserSettings(userId),
         listUserTrades(userId),

@@ -15,7 +15,7 @@ watchlistRouter.use(requireAuth);
 
 watchlistRouter.get('/', async (req, res, next) => {
   try {
-    const items = await listUserWatchlist(req.user!.uid);
+    const items = await listUserWatchlist(req.user!.workspaceId);
     res.json({ items });
   } catch (err) {
     next(err);
@@ -28,7 +28,7 @@ watchlistRouter.post(
   validateBody(watchlistInputSchema),
   async (req, res, next) => {
     try {
-      const userId = req.user!.uid;
+      const userId = req.user!.workspaceId;
       const now = new Date().toISOString();
       const ref = getDb().collection(COLLECTIONS.watchlists).doc();
       const rr = req.body.plannedEntry
@@ -74,7 +74,7 @@ watchlistRouter.put(
     try {
       const ref = getDb().collection(COLLECTIONS.watchlists).doc(req.params.id);
       const snap = await ref.get();
-      if (!snap.exists || snap.data()?.userId !== req.user!.uid) {
+      if (!snap.exists || snap.data()?.userId !== req.user!.workspaceId) {
         throw new AppError(404, 'WATCHLIST_NOT_FOUND', 'Watchlist item not found.');
       }
 
@@ -117,7 +117,7 @@ watchlistRouter.delete('/:id', requireWriteAccess, async (req, res, next) => {
   try {
     const ref = getDb().collection(COLLECTIONS.watchlists).doc(req.params.id);
     const snap = await ref.get();
-    if (!snap.exists || snap.data()?.userId !== req.user!.uid) {
+    if (!snap.exists || snap.data()?.userId !== req.user!.workspaceId) {
       throw new AppError(404, 'WATCHLIST_NOT_FOUND', 'Watchlist item not found.');
     }
     await ref.delete();

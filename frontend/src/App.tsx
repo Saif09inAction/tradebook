@@ -16,6 +16,7 @@ import { WatchlistPage } from '@/pages/WatchlistPage';
 import { ReportsPage } from '@/pages/ReportsPage';
 import { InsightsPage } from '@/pages/InsightsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
+import { MasterDashboardPage } from '@/pages/MasterDashboardPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -42,6 +43,14 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const { user, loading } = useAuth();
   if (loading) return null;
   if (user) return <Navigate to="/" replace />;
+  return <>{children}</>;
+};
+
+const OwnerOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== 'owner') return <Navigate to="/" replace />;
   return <>{children}</>;
 };
 
@@ -78,6 +87,14 @@ export const App: React.FC = () => (
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route
+            path="/master"
+            element={
+              <OwnerOnlyRoute>
+                <MasterDashboardPage />
+              </OwnerOnlyRoute>
+            }
+          />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

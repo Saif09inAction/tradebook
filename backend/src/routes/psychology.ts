@@ -15,7 +15,7 @@ psychologyRouter.use(requireAuth);
 
 psychologyRouter.get('/', async (req, res, next) => {
   try {
-    const userId = req.user!.uid;
+    const userId = req.user!.workspaceId;
     const [logs, trades] = await Promise.all([
       listUserPsychologyLogs(userId),
       listUserTrades(userId),
@@ -33,7 +33,7 @@ psychologyRouter.post(
   validateBody(psychologyLogInputSchema),
   async (req, res, next) => {
     try {
-      const userId = req.user!.uid;
+      const userId = req.user!.workspaceId;
       const docId = `${userId}_${req.body.date}`;
       const ref = getDb().collection(COLLECTIONS.psychologyLogs).doc(docId);
       const existingSnap = await ref.get();
@@ -73,7 +73,7 @@ psychologyRouter.delete('/:id', requireWriteAccess, async (req, res, next) => {
   try {
     const ref = getDb().collection(COLLECTIONS.psychologyLogs).doc(req.params.id);
     const snap = await ref.get();
-    if (!snap.exists || snap.data()?.userId !== req.user!.uid) {
+    if (!snap.exists || snap.data()?.userId !== req.user!.workspaceId) {
       throw new AppError(404, 'PSYCHOLOGY_LOG_NOT_FOUND', 'Psychology log not found.');
     }
     await ref.delete();

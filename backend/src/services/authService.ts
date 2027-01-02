@@ -12,6 +12,8 @@ export const createUserAccount = async (params: {
   email?: string;
   role: UserRole;
   startingCapital?: number;
+  workspaceId?: string;
+  createdByUid?: string;
 }): Promise<UserProfile> => {
   const existing = await getUserProfileByPhone(params.phone);
   if (existing) {
@@ -31,6 +33,7 @@ export const createUserAccount = async (params: {
 
   await auth.setCustomUserClaims(fbUser.uid, { role: params.role });
 
+  const workspaceId = params.workspaceId || fbUser.uid;
   const profile: UserProfile = {
     uid: fbUser.uid,
     phone: params.phone,
@@ -38,6 +41,8 @@ export const createUserAccount = async (params: {
     ...(params.email ? { email: params.email } : {}),
     role: params.role,
     status: 'active',
+    workspaceId,
+    ...(params.createdByUid ? { createdByUid: params.createdByUid } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -52,11 +57,14 @@ export const createUserAccount = async (params: {
     passwordUpdatedAt: now,
   });
 
-  const settings = defaultUserSettings(fbUser.uid);
-  if (typeof params.startingCapital === 'number' && params.startingCapital >= 0) {
-    settings.startingCapital = params.startingCapital;
+  // Only initialize settings doc for workspace roots (sub-users share parent workspace settings)
+  if (workspaceId === fbUser.uid) {
+    const settings = defaultUserSettings(fbUser.uid);
+    if (typeof params.startingCapital === 'number' && params.startingCapital >= 0) {
+      settings.startingCapital = params.startingCapital;
+    }
+    batch.set(db.collection(COLLECTIONS.settings).doc(fbUser.uid), settings);
   }
-  batch.set(db.collection(COLLECTIONS.settings).doc(fbUser.uid), settings);
   await batch.commit();
 
   return profile;

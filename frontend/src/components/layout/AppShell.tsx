@@ -24,6 +24,7 @@ import {
   CheckCheck,
   Sparkles,
   User,
+  ShieldCheck,
 } from 'lucide-react';
 import type { AppNotification } from '@tradebook/shared';
 import { useAuth } from '@/contexts/AuthContext';
@@ -66,6 +67,9 @@ export const AppShell: React.FC = () => {
     { to: '/watchlist', label: 'Watchlist', icon: Eye },
     { to: '/reports', label: 'Reports', icon: FileText },
     { to: '/settings', label: 'Settings', icon: Settings },
+    ...(user?.role === 'owner'
+      ? [{ to: '/master', label: 'Master Panel', icon: ShieldCheck }]
+      : []),
   ];
 
   const currency = settings?.currency ?? 'INR';
@@ -153,6 +157,23 @@ export const AppShell: React.FC = () => {
             <Sparkles className="h-4 w-4 shrink-0" />
             <span className="truncate">Trading Insights</span>
           </NavLink>
+          {user?.role === 'owner' && (
+            <NavLink
+              to="/master"
+              onClick={() => mobile && setMobileOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  'mt-1.5 flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all',
+                  isActive
+                    ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                    : 'text-amber-300/90 hover:bg-amber-500/10 border border-amber-500/15',
+                )
+              }
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span className="truncate">Master Dashboard</span>
+            </NavLink>
+          )}
         </div>
       )}
     </nav>

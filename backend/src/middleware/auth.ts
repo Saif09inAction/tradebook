@@ -4,6 +4,7 @@ import { getAdminAuth, getDb, isFirebaseAdminReady, getFirebaseInitError } from 
 
 export interface AuthUser {
   uid: string;
+  workspaceId: string;
   phone: string;
   displayName: string;
   email?: string;
@@ -80,6 +81,7 @@ export const requireAuth = async (
 
     req.user = {
       uid: decoded.uid,
+      workspaceId: profile.workspaceId || decoded.uid,
       phone: profile.phone,
       displayName: profile.displayName,
       email: profile.email,

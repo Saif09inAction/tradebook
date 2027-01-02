@@ -28,7 +28,7 @@ const getDayOfWeek = (isoDate: string): string => {
 // GET /api/journal — list recent journal entries
 journalRouter.get('/', async (req, res, next) => {
   try {
-    const journals = await listUserDailyJournals(req.user!.uid);
+    const journals = await listUserDailyJournals(req.user!.workspaceId);
     res.json({ journals });
   } catch (err) {
     next(err);
@@ -38,7 +38,7 @@ journalRouter.get('/', async (req, res, next) => {
 // GET /api/journal/:date — full daily journal + live trade summary for that day
 journalRouter.get('/:date', async (req, res, next) => {
   try {
-    const userId = req.user!.uid;
+    const userId = req.user!.workspaceId;
     const date = req.params.date;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       res.status(400).json({ error: 'INVALID_DATE', message: 'Use YYYY-MM-DD format.' });
@@ -107,7 +107,7 @@ journalRouter.put(
   validateBody(dailyJournalInputSchema),
   async (req, res, next) => {
     try {
-      const userId = req.user!.uid;
+      const userId = req.user!.workspaceId;
       const date = req.params.date;
       if (req.body.date !== date) {
         res.status(400).json({ error: 'DATE_MISMATCH', message: 'Route date and payload date must match.' });

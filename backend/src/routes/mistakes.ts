@@ -15,7 +15,7 @@ mistakesRouter.use(requireAuth);
 
 mistakesRouter.get('/', async (req, res, next) => {
   try {
-    const userId = req.user!.uid;
+    const userId = req.user!.workspaceId;
     const [logs, trades] = await Promise.all([
       listUserMistakes(userId),
       listUserTrades(userId),
@@ -37,7 +37,7 @@ mistakesRouter.post(
       const ref = getDb().collection(COLLECTIONS.mistakes).doc();
       const log: MistakeLog = {
         id: ref.id,
-        userId: req.user!.uid,
+        userId: req.user!.workspaceId,
         date: req.body.date,
         ...(req.body.tradeId ? { tradeId: req.body.tradeId } : {}),
         instrument: req.body.instrument || '',
@@ -61,7 +61,7 @@ mistakesRouter.delete('/:id', requireWriteAccess, async (req, res, next) => {
   try {
     const ref = getDb().collection(COLLECTIONS.mistakes).doc(req.params.id);
     const snap = await ref.get();
-    if (!snap.exists || snap.data()?.userId !== req.user!.uid) {
+    if (!snap.exists || snap.data()?.userId !== req.user!.workspaceId) {
       throw new AppError(404, 'MISTAKE_NOT_FOUND', 'Mistake record not found.');
     }
     await ref.delete();

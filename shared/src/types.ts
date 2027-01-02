@@ -105,6 +105,8 @@ export interface UserProfile {
   email?: string;
   role: UserRole;
   status: UserStatus;
+  workspaceId?: string;   // tenant/workspace root UID (defaults to own uid for self-signup/owner)
+  createdByUid?: string;  // UID of parent user who added this sub-user (undefined/self for self-signup)
   avatarUrl?: string;
   createdAt: string;
   updatedAt: string;
