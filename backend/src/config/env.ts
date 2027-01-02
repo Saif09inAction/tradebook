@@ -22,6 +22,14 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-flash-lite-latest'),
   BROKER_ENCRYPTION_KEY: z.string().optional(),
+  BACKEND_PUBLIC_URL: z.string().default('https://zahid-tradebook-api.onrender.com'),
+  UPSTOX_CLIENT_ID: z.string().optional(),
+  UPSTOX_CLIENT_SECRET: z.string().optional(),
+  FYERS_APP_ID: z.string().optional(),
+  FYERS_SECRET_KEY: z.string().optional(),
+  ZERODHA_API_KEY: z.string().optional(),
+  ZERODHA_API_SECRET: z.string().optional(),
+  ANGELONE_API_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

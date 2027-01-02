@@ -12,10 +12,15 @@ import {
   syncBrokerTradesForWorkspace,
   type StoredBrokerConnection,
 } from '../services/brokerSyncService.js';
+import {
+  createBrokerOAuthStartUrl,
+  getBrokerCallbackUrl,
+  handleBrokerOAuthCallback,
+  isOAuthConfigured,
+} from '../services/brokerOAuthService.js';
 import { logAuditEvent } from '../services/platformService.js';
 
 export const brokersRouter = Router();
-brokersRouter.use(requireAuth);
 
 const brokerIdSchema = z.enum(['dhan', 'upstox', 'zerodha', 'fyers', 'angelone']);
 
@@ -38,7 +43,24 @@ const toPublic = (doc: StoredBrokerConnection): BrokerConnectionPublic => ({
   updatedAt: doc.updatedAt,
 });
 
-// GET /api/brokers — returns supported catalog + workspace's connected accounts (NO decrypted tokens!)
+// Public OAuth callback endpoint (validated via single-use CSRF `state` token stored in Firestore!)
+brokersRouter.get('/oauth/:broker/callback', async (req, res) => {
+  const parsed = brokerIdSchema.safeParse(req.params.broker);
+  if (!parsed.success) {
+    res.status(400).send('Unsupported broker.');
+    return;
+  }
+  const { redirectTo } = await handleBrokerOAuthCallback(
+    parsed.data,
+    req.query as Record<string, unknown>,
+  );
+  res.redirect(302, redirectTo);
+});
+
+// All remaining broker routes require authenticated user
+brokersRouter.use(requireAuth);
+
+// GET /api/brokers — catalog (with oauthConfigured flag & callback URL) + connected accounts
 brokersRouter.get('/', async (req, res, next) => {
   try {
     const workspaceId = req.user!.workspaceId;
@@ -52,10 +74,16 @@ brokersRouter.get('/', async (req, res, next) => {
       .sort((a, b) => a.broker.localeCompare(b.broker));
 
     res.json({
-      supportedBrokers: Object.entries(BROKER_META).map(([id, meta]) => ({
-        id: id as BrokerId,
-        ...meta,
-      })),
+      supportedBrokers: Object.entries(BROKER_META).map(([id, meta]) => {
+        const brokerId = id as BrokerId;
+        return {
+          id: brokerId,
+          ...meta,
+          oauthConfigured: isOAuthConfigured(brokerId),
+          oauthSupported: brokerId !== 'dhan',
+          callbackUrl: getBrokerCallbackUrl(brokerId),
+        };
+      }),
       connections,
     });
   } catch (err) {
@@ -63,7 +91,26 @@ brokersRouter.get('/', async (req, res, next) => {
   }
 });
 
-// POST /api/brokers/connect — encrypts tokens with AES-256-GCM and stores server-side only
+// GET /api/brokers/oauth/:broker/start — initiates 1-click official broker login
+brokersRouter.get('/oauth/:broker/start', requireWriteAccess, async (req, res, next) => {
+  try {
+    const parsed = brokerIdSchema.safeParse(req.params.broker);
+    if (!parsed.success) {
+      throw new AppError(400, 'UNSUPPORTED_BROKER', 'Unsupported broker ID.');
+    }
+    const result = await createBrokerOAuthStartUrl({
+      broker: parsed.data,
+      workspaceId: req.user!.workspaceId,
+      actorUid: req.user!.uid,
+      actorName: req.user!.displayName,
+    });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/brokers/connect — manual token fallback (AES-256-GCM encrypted server-side)
 brokersRouter.post(
   '/connect',
   requireWriteAccess,
@@ -108,7 +155,7 @@ brokersRouter.post(
         action: 'BROKER_CONNECTED',
         actorUid: req.user!.uid,
         actorName: req.user!.displayName,
-        details: `Connected ${meta.name} (read-only)`,
+        details: `Connected ${meta.name} (read-only token)`,
       });
 
       res.status(201).json({ connection: toPublic(record) });
@@ -118,7 +165,7 @@ brokersRouter.post(
   },
 );
 
-// POST /api/brokers/:broker/sync — pulls today's executed trades via read-only API & deduplicates
+// POST /api/brokers/:broker/sync — pulls executed trades via read-only API & deduplicates
 brokersRouter.post('/:broker/sync', requireWriteAccess, async (req, res, next) => {
   try {
     const parsed = brokerIdSchema.safeParse(req.params.broker);

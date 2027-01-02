@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Link2,
   RefreshCw,
@@ -8,6 +9,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Loader2,
+  Zap,
+  KeyRound,
 } from 'lucide-react';
 import type {
   BrokerConnectionPublic,
@@ -37,6 +40,9 @@ interface SupportedBroker {
   needsClientId: boolean;
   docsUrl: string;
   cost: string;
+  oauthSupported: boolean;
+  oauthConfigured: boolean;
+  callbackUrl: string;
 }
 
 interface BrokersResponse {
@@ -46,6 +52,7 @@ interface BrokersResponse {
 
 export const BrokersPage: React.FC = () => {
   const { refreshBalance } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [catalog, setCatalog] = useState<SupportedBroker[]>([]);
   const [connections, setConnections] = useState<BrokerConnectionPublic[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,6 +63,7 @@ export const BrokersPage: React.FC = () => {
   const [accessToken, setAccessToken] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const [oauthStarting, setOauthStarting] = useState<BrokerId | null>(null);
   const [syncingBroker, setSyncingBroker] = useState<BrokerId | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -77,9 +85,37 @@ export const BrokersPage: React.FC = () => {
     void load();
   }, []);
 
+  // Read OAuth callback query params on return from broker login
+  useEffect(() => {
+    const connected = searchParams.get('connected');
+    const oauthError = searchParams.get('oauth_error');
+    if (connected) {
+      setMsg(`${connected.toUpperCase()} verified and connected! Click Sync Now to import your executed trades.`);
+      setErr(null);
+      setSearchParams({}, { replace: true });
+    } else if (oauthError) {
+      setErr(oauthError);
+      setMsg(null);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   const connMap = new Map(connections.map((c) => [c.broker, c]));
 
-  const openConnect = (b: SupportedBroker) => {
+  const handleStartOAuth = async (b: SupportedBroker) => {
+    setOauthStarting(b.id);
+    setErr(null);
+    setMsg(null);
+    try {
+      const res = await apiRequest<{ authUrl: string }>(`/api/brokers/oauth/${b.id}/start`);
+      window.location.href = res.authUrl;
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : `Could not start ${b.name} login.`);
+      setOauthStarting(null);
+    }
+  };
+
+  const openManualConnect = (b: SupportedBroker) => {
     setActiveBroker(b);
     setApiKey('');
     setClientId('');
@@ -87,7 +123,7 @@ export const BrokersPage: React.FC = () => {
     setErr(null);
   };
 
-  const handleConnect = async (e: React.FormEvent) => {
+  const handleConnectManual = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeBroker) return;
     setSaving(true);
@@ -153,7 +189,7 @@ export const BrokersPage: React.FC = () => {
           <Link2 className="h-5 w-5 text-emerald-400" /> Connected Brokers
         </h1>
         <p className="text-xs text-zinc-400 mt-0.5">
-          Sync executed trades automatically via official read-only broker APIs — no manual entry needed
+          1-click official read-only broker verification &amp; automatic trade syncing
         </p>
       </div>
 
@@ -162,12 +198,10 @@ export const BrokersPage: React.FC = () => {
         <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
         <div className="space-y-1">
           <p>
-            <strong>Read-Only &amp; Encrypted:</strong> Tokens are encrypted server-side using{' '}
-            <code className="font-mono">AES-256-GCM</code> and never exposed to browsers. Trade Book{' '}
-            <strong>never</strong> places orders and <strong>never</strong> asks for your broker password or MPIN.
+            <strong>Read-Only &amp; Encrypted:</strong> Sign in directly on your broker&apos;s official website (OTP/2FA). Tokens are encrypted server-side with <code className="font-mono">AES-256-GCM</code> — Trade Book <strong>never</strong> places orders or asks for your password/MPIN.
           </p>
           <p className="text-emerald-300/80 text-[11px]">
-            Note: Per SEBI rules, Indian brokers expire access tokens every 24 hours. Simply update your daily access token and tap <strong>Sync Now</strong>.
+            Per SEBI rules, Indian brokers expire sessions every 24 hours — just tap <strong>Reconnect</strong> once a day to verify with OTP again.
           </p>
         </div>
       </div>
@@ -190,22 +224,26 @@ export const BrokersPage: React.FC = () => {
           {catalog.map((b) => {
             const conn = connMap.get(b.id);
             const isSyncing = syncingBroker === b.id;
+            const isStarting = oauthStarting === b.id;
 
             return (
               <Card key={b.id} className={cn('flex flex-col justify-between', conn && 'border-emerald-500/25')}>
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <CardTitle className="flex items-center gap-2">
+                      <CardTitle className="flex flex-wrap items-center gap-2">
                         {b.name}
                         <Badge variant={b.cost.startsWith('Free') ? 'default' : 'warning'} className="text-[10px]">
                           {b.cost}
                         </Badge>
+                        {b.oauthConfigured && (
+                          <Badge variant="info" className="text-[10px]">
+                            <Zap className="h-2.5 w-2.5" /> 1-Click Ready
+                          </Badge>
+                        )}
                       </CardTitle>
                       <CardDescription className="mt-1">
-                        {conn
-                          ? `Connected (${conn.clientIdMasked})`
-                          : 'Not connected yet'}
+                        {conn ? `Connected (${conn.clientIdMasked})` : 'Not connected yet'}
                       </CardDescription>
                     </div>
                     {conn && (
@@ -223,6 +261,7 @@ export const BrokersPage: React.FC = () => {
                     )}
                   </div>
                 </CardHeader>
+
                 <CardContent className="space-y-3 text-xs">
                   {conn?.lastSyncedAt && (
                     <div className="text-[11px] text-zinc-400">
@@ -239,17 +278,24 @@ export const BrokersPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     {conn ? (
                       <>
-                        <Button
-                          size="sm"
-                          disabled={isSyncing}
-                          onClick={() => handleSync(b.id, b.name)}
-                        >
+                        <Button size="sm" disabled={isSyncing} onClick={() => handleSync(b.id, b.name)}>
                           <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'animate-spin')} />
                           {isSyncing ? 'Syncing...' : 'Sync Now'}
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => openConnect(b)}>
-                          Update Token
-                        </Button>
+                        {b.oauthConfigured ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isStarting}
+                            onClick={() => handleStartOAuth(b)}
+                          >
+                            <Zap className="h-3.5 w-3.5 text-emerald-400" /> Reconnect
+                          </Button>
+                        ) : (
+                          <Button variant="outline" size="sm" onClick={() => openManualConnect(b)}>
+                            Update Token
+                          </Button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDisconnect(b.id, b.name)}
@@ -259,9 +305,27 @@ export const BrokersPage: React.FC = () => {
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </>
+                    ) : b.oauthConfigured ? (
+                      <>
+                        <Button size="sm" disabled={isStarting} onClick={() => handleStartOAuth(b)}>
+                          {isStarting ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Zap className="h-3.5 w-3.5" />
+                          )}
+                          {isStarting ? 'Redirecting...' : `Connect with ${b.name}`}
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => openManualConnect(b)}
+                          className="text-[11px] text-zinc-400 hover:text-zinc-200 underline underline-offset-2"
+                        >
+                          Use token
+                        </button>
+                      </>
                     ) : (
-                      <Button size="sm" variant="outline" onClick={() => openConnect(b)}>
-                        <Link2 className="h-3.5 w-3.5" /> Connect {b.name}
+                      <Button size="sm" variant="outline" onClick={() => openManualConnect(b)}>
+                        <KeyRound className="h-3.5 w-3.5" /> Connect {b.name}
                       </Button>
                     )}
 
@@ -271,9 +335,16 @@ export const BrokersPage: React.FC = () => {
                       rel="noreferrer"
                       className="ml-auto text-[11px] text-zinc-500 hover:text-emerald-400 inline-flex items-center gap-1"
                     >
-                      API Docs <ExternalLink className="h-3 w-3" />
+                      Docs <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
+
+                  {b.oauthSupported && !b.oauthConfigured && (
+                    <p className="text-[10px] text-zinc-500 pt-1 border-t border-white/[0.05]">
+                      1-click login becomes active once the platform owner adds {b.name} app keys on Render (redirect URI:{' '}
+                      <code className="font-mono text-zinc-400 break-all">{b.callbackUrl}</code>).
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             );
@@ -281,19 +352,19 @@ export const BrokersPage: React.FC = () => {
         </div>
       )}
 
-      {/* Connect / Update Token Dialog */}
+      {/* Manual Token Fallback Dialog */}
       <Dialog open={Boolean(activeBroker)} onOpenChange={(o) => !o && setActiveBroker(null)}>
         <DialogContent className="max-w-md">
           {activeBroker && (
             <>
               <DialogHeader>
-                <DialogTitle>Connect {activeBroker.name} (Read-Only)</DialogTitle>
+                <DialogTitle>Connect {activeBroker.name} (Manual Token)</DialogTitle>
                 <DialogDescription>
-                  Generate an access token from your {activeBroker.name} developer portal. Never enter your login password or MPIN.
+                  Generate a read-only access token from your {activeBroker.name} developer portal. Never enter your login password or MPIN.
                 </DialogDescription>
               </DialogHeader>
 
-              <form onSubmit={handleConnect} className="space-y-3.5">
+              <form onSubmit={handleConnectManual} className="space-y-3.5">
                 {activeBroker.needsClientId && (
                   <div className="space-y-1.5">
                     <Label>Client ID *</Label>
