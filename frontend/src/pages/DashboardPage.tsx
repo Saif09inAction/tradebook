@@ -144,12 +144,12 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Welcome, {user?.displayName || 'Zahid'}
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
+            Hi, {user?.displayName || 'Zahid'}
           </h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <p className="hidden sm:block text-xs text-zinc-400 mt-0.5">
             Real-time analytics computed strictly from your recorded trades
           </p>
         </div>
@@ -165,7 +165,7 @@ export const DashboardPage: React.FC = () => {
               setCustomTo(t);
             }}
           />
-          <Button size="sm" onClick={() => navigate('/add-trade')}>
+          <Button size="sm" className="hidden md:inline-flex" onClick={() => navigate('/add-trade')}>
             <PlusCircle className="h-4 w-4" /> Log Trade
           </Button>
         </div>
@@ -202,7 +202,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* Financial Overview Cards (12 requested) */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
         <StatCard
           label="Starting Capital"
           value={formatCurrency(data.startingCapital, currency)}
@@ -293,16 +293,16 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Performance Indicators (8 requested) */}
-      <div className="surface-card p-5">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold text-zinc-100">Performance Indicators</h2>
+      <div className="surface-card p-3.5 sm:p-5">
+        <div className="flex items-center justify-between mb-3 sm:mb-4">
+          <h2 className="text-xs sm:text-sm font-semibold text-zinc-100">Performance</h2>
           {m.profitFactor !== undefined && (
             <Badge variant={m.netPnL >= 0 ? 'default' : 'secondary'}>
-              Profit Factor: {m.profitFactor === null ? '∞' : m.profitFactor}
+              PF: {m.profitFactor === null ? '∞' : m.profitFactor}
             </Badge>
           )}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           <div className="space-y-1">
             <span className="text-[11px] text-zinc-500">Best Trading Day</span>
             <div className="text-sm font-semibold text-emerald-400 num">
@@ -388,11 +388,11 @@ export const DashboardPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* 1. Equity Curve */}
           <Card className="lg:col-span-2">
-            <CardHeader>
+            <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle>Equity Curve</CardTitle>
-              <CardDescription>Cumulative account balance across trading sessions</CardDescription>
+              <CardDescription className="hidden sm:block">Cumulative account balance across trading sessions</CardDescription>
             </CardHeader>
-            <CardContent className="h-[280px]">
+            <CardContent className="h-[220px] sm:h-[280px] p-2 sm:p-5 pt-1">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.equityCurve}>
                   <defs>
@@ -470,11 +470,11 @@ export const DashboardPage: React.FC = () => {
 
           {/* 4. Winning vs Losing Trades */}
           <Card>
-            <CardHeader>
+            <CardHeader className="p-4 sm:p-5 pb-2">
               <CardTitle>Winning vs Losing Trades</CardTitle>
-              <CardDescription>Outcome distribution of closed trades</CardDescription>
+              <CardDescription className="hidden sm:block">Outcome distribution of closed trades</CardDescription>
             </CardHeader>
-            <CardContent className="h-[250px] flex items-center">
+            <CardContent className="h-[220px] sm:h-[250px] flex flex-col sm:flex-row items-center p-3 sm:p-5 pt-1">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -492,7 +492,7 @@ export const DashboardPage: React.FC = () => {
                   <Tooltip contentStyle={tooltipStyle} />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="space-y-2 pr-4 shrink-0">
+              <div className="flex sm:flex-col gap-3 sm:gap-2 sm:pr-4 shrink-0 pt-2 sm:pt-0">
                 {pieData.map((d) => (
                   <div key={d.name} className="flex items-center gap-2 text-xs">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: d.color }} />

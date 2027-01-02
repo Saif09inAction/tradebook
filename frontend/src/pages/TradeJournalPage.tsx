@@ -103,31 +103,31 @@ export const TradeJournalPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-white">Trade Journal</h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <h1 className="text-lg sm:text-xl font-bold text-white">Trade Journal</h1>
+          <p className="hidden sm:block text-xs text-zinc-400 mt-0.5">
             {total} recorded trade{total === 1 ? '' : 's'} with full P/L breakdown and attachments
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => navigate('/daily-journal')}>
-            <NotebookPen className="h-3.5 w-3.5" /> Daily Notebook
+            <NotebookPen className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Daily Notebook</span><span className="sm:hidden">Notes</span>
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => apiDownload('/api/trades/export/csv', 'zahid-tradebook-trades.csv')}
           >
-            <Download className="h-3.5 w-3.5" /> Export CSV
+            <Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Export CSV</span><span className="sm:hidden">CSV</span>
           </Button>
-          <Button size="sm" onClick={() => navigate('/add-trade')}>
+          <Button size="sm" className="hidden md:inline-flex" onClick={() => navigate('/add-trade')}>
             <PlusCircle className="h-3.5 w-3.5" /> Add Trade
           </Button>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="surface-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="relative">
+      <div className="surface-card p-3 sm:p-3.5 grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        <div className="relative col-span-2 sm:col-span-1">
           <Search className="h-3.5 w-3.5 text-zinc-500 absolute left-3 top-2.5" />
           <Input
             placeholder="Search symbol, strategy..."
@@ -195,7 +195,93 @@ export const TradeJournalPage: React.FC = () => {
           onAction={() => navigate('/add-trade')}
         />
       ) : (
-        <div className="surface-card overflow-hidden">
+        <>
+          {/* Mobile Native Trade Cards (md:hidden) */}
+          <div className="md:hidden space-y-2.5">
+            {trades.map((t) => (
+              <div
+                key={t.id}
+                onClick={() => setViewTrade(t)}
+                className="surface-card p-3.5 active:scale-[0.99] transition-transform"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-semibold text-white truncate">{t.instrument}</span>
+                      <Badge variant={t.side === 'BUY' ? 'default' : 'destructive'} className="text-[9px] px-1.5 py-0">
+                        {t.side}
+                      </Badge>
+                    </div>
+                    <div className="text-[11px] text-zinc-400 mt-0.5">
+                      {formatDateShort(t.tradeDate)} · {t.segment}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div
+                      className={cn(
+                        'text-sm font-bold num',
+                        t.netPnL > 0 ? 'text-emerald-400' : t.netPnL < 0 ? 'text-red-400' : 'text-zinc-300',
+                      )}
+                    >
+                      {formatCurrency(t.netPnL, currency, { signed: true })}
+                    </div>
+                    <div className="text-[10px] text-zinc-500 num">
+                      {formatCurrency(t.entryPrice, currency)} → {t.exitPrice !== null ? formatCurrency(t.exitPrice, currency) : 'Open'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2.5 mt-2.5 border-t border-white/[0.05]">
+                  <span className="text-[10px] text-zinc-500 truncate">
+                    Qty {t.quantity}{t.lotSize > 1 ? ` ×${t.lotSize}` : ''} · {t.strategy}
+                  </span>
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/edit-trade/${t.id}`)}
+                      className="p-1.5 rounded-lg bg-white/[0.04] text-zinc-300"
+                      aria-label="Edit trade"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDuplicate(t.id)}
+                      className="p-1.5 rounded-lg bg-white/[0.04] text-zinc-300"
+                      aria-label="Duplicate trade"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteId(t.id)}
+                      className="p-1.5 rounded-lg bg-red-500/10 text-red-400"
+                      aria-label="Delete trade"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between pt-2 text-xs text-zinc-400">
+                <span>Page {page} / {totalPages}</span>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                    Prev
+                  </Button>
+                  <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Table (unchanged on md+) */}
+          <div className="hidden md:block surface-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -341,6 +427,7 @@ export const TradeJournalPage: React.FC = () => {
             </div>
           )}
         </div>
+        </>
       )}
 
       {/* View Trade Modal */}

@@ -114,17 +114,17 @@ export const LoginPage: React.FC = () => {
 
       <div className="relative z-10 w-full max-w-[420px]">
         {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-500/25 mb-4">
-            <TrendingUp className="h-6 w-6 text-zinc-950 stroke-[2.5]" />
+        <div className="text-center mb-5 sm:mb-8">
+          <div className="inline-flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-500/25 mb-3 sm:mb-4">
+            <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 text-zinc-950 stroke-[2.5]" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Zahid TradeBook</h1>
-          <p className="text-xs text-emerald-400/90 mt-1 font-medium">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Zahid TradeBook</h1>
+          <p className="text-[11px] sm:text-xs text-emerald-400/90 mt-1 font-medium">
             Trade Smart. Track Everything. Improve Every Day.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.09] bg-[#0f1116]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-xl">
+        <div className="rounded-2xl border border-white/[0.09] bg-[#0f1116]/95 p-5 sm:p-7 shadow-2xl backdrop-blur-xl">
           {!firebaseReady && (
             <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
               Firebase Web SDK environment variables are missing. Check{' '}
@@ -314,7 +314,7 @@ export const LoginPage: React.FC = () => {
             </form>
           )}
 
-          <div className="mt-6 pt-4 border-t border-white/[0.06] flex items-center justify-center gap-2 text-[11px] text-zinc-500">
+          <div className="hidden sm:flex mt-6 pt-4 border-t border-white/[0.06] items-center justify-center gap-2 text-[11px] text-zinc-500">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-500/80" />
             <span>Protected by bcrypt + Firebase Custom Token Auth</span>
           </div>

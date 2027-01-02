@@ -85,25 +85,25 @@ export const CalendarPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-xl font-bold text-white">Trading Calendar</h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
+          <h1 className="text-lg sm:text-xl font-bold text-white">Calendar</h1>
+          <p className="hidden sm:block text-xs text-zinc-400 mt-0.5">
             Green for profitable sessions, red for losing sessions, grey for no trades
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => setCursor((c) => subMonths(c, 1))}>
+        <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
+          <Button variant="outline" size="icon" className="h-8 w-8 sm:h-9 sm:w-9" onClick={() => setCursor((c) => subMonths(c, 1))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="min-w-[140px] text-center text-sm font-semibold text-white">
-            {format(cursor, 'MMMM yyyy')}
+          <span className="flex-1 sm:flex-none sm:min-w-[140px] text-center text-sm font-semibold text-white">
+            {format(cursor, 'MMM yyyy')}
           </span>
-          <Button variant="outline" size="icon" onClick={() => setCursor((c) => addMonths(c, 1))}>
+          <Button variant="outline" size="icon" className="h-8 w-8 sm:h-9 sm:w-9" onClick={() => setCursor((c) => addMonths(c, 1))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setCursor(new Date())}>
+          <Button variant="outline" size="sm" className="hidden sm:inline-flex" onClick={() => setCursor(new Date())}>
             Today
           </Button>
         </div>
@@ -194,7 +194,7 @@ export const CalendarPage: React.FC = () => {
                   )
                 }
                 className={cn(
-                  'min-h-[82px] sm:min-h-[104px] p-2 text-left flex flex-col justify-between transition-colors',
+                  'min-h-[58px] sm:min-h-[104px] p-1 sm:p-2 text-left flex flex-col justify-between transition-colors overflow-hidden',
                   !inMonth && 'opacity-30',
                   isGreen
                     ? 'bg-emerald-500/[0.11] hover:bg-emerald-500/[0.18]'
@@ -211,21 +211,21 @@ export const CalendarPage: React.FC = () => {
                 </div>
 
                 {hasTrades ? (
-                  <div className="mt-1">
+                  <div className="mt-1 min-w-0">
                     <div
                       className={cn(
-                        'text-[11px] sm:text-xs font-bold num truncate',
+                        'text-[9px] sm:text-xs font-bold num truncate',
                         isGreen ? 'text-emerald-400' : isRed ? 'text-red-400' : 'text-zinc-200',
                       )}
                     >
                       {formatCurrency(info.netPnL, currency, { signed: true, compact: true })}
                     </div>
-                    <div className="text-[10px] text-zinc-400 mt-0.5">
+                    <div className="hidden sm:block text-[10px] text-zinc-400 mt-0.5">
                       {info.tradesCount} trade{info.tradesCount === 1 ? '' : 's'}
                     </div>
                   </div>
                 ) : (
-                  <div className="text-[10px] text-zinc-600">No trades</div>
+                  <div className="hidden sm:block text-[10px] text-zinc-600">No trades</div>
                 )}
               </button>
             );

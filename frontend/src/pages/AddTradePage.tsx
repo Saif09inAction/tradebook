@@ -367,10 +367,10 @@ export const AddTradePage: React.FC = () => {
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
-            <h1 className="text-xl font-bold text-white">
-              {isEdit ? 'Edit Trade' : 'Quick Trade Entry'}
+            <h1 className="text-lg sm:text-xl font-bold text-white">
+              {isEdit ? 'Edit Trade' : 'Add Trade'}
             </h1>
-            <p className="text-xs text-zinc-400">
+            <p className="hidden sm:block text-xs text-zinc-400">
               Record essential fields in 30 seconds — P/L, R:R, and charges calculate live
             </p>
           </div>
@@ -390,7 +390,27 @@ export const AddTradePage: React.FC = () => {
 
       <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 columns: Entry fields */}
-        <div className="lg:col-span-2 space-y-5">
+        <div className="lg:col-span-2 space-y-4 sm:space-y-5">
+          {/* Mobile live Net P/L compact strip (hidden on lg+) */}
+          {liveCalc && (
+            <div className="lg:hidden rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-4 py-3 flex items-center justify-between">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-zinc-400">Live Net P/L</div>
+                <div
+                  className={cn(
+                    'text-lg font-bold num',
+                    liveCalc.netPnL > 0 ? 'text-emerald-400' : liveCalc.netPnL < 0 ? 'text-red-400' : 'text-zinc-200',
+                  )}
+                >
+                  {formatCurrency(liveCalc.netPnL, currency, { signed: true })}
+                </div>
+              </div>
+              <div className="text-right text-[11px] text-zinc-400 num">
+                <div>R:R {liveCalc.riskRewardRatio !== null ? `1:${liveCalc.riskRewardRatio}` : '—'}</div>
+                <div>{liveCalc.returnPct >= 0 ? '+' : ''}{liveCalc.returnPct}%</div>
+              </div>
+            </div>
+          )}
           {/* Basic Info */}
           <Card>
             <CardHeader>

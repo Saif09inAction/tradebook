@@ -57,6 +57,17 @@ export const AppShell: React.FC = () => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
+  const MORE_LINKS = [
+    { to: '/daily-journal', label: 'Daily Notebook', icon: BookOpen },
+    { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+    { to: '/insights', label: 'AI Insights', icon: Sparkles },
+    { to: '/psychology', label: 'Psychology', icon: Brain },
+    { to: '/mistakes', label: 'Mistakes', icon: AlertTriangle },
+    { to: '/watchlist', label: 'Watchlist', icon: Eye },
+    { to: '/reports', label: 'Reports', icon: FileText },
+    { to: '/settings', label: 'Settings', icon: Settings },
+  ];
+
   const currency = settings?.currency ?? 'INR';
 
   const loadNotifications = async () => {
@@ -200,49 +211,86 @@ export const AppShell: React.FC = () => {
         )}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Bottom Sheet ("More" menu) */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
+        <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end no-print">
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-[260px] bg-[#0a0c10] border-r border-white/10 flex flex-col h-full">
-            <div className="flex items-center justify-between h-16 px-4 border-b border-white/[0.06]">
+          <div className="relative z-10 rounded-t-3xl border-t border-white/10 bg-[#0d1016] p-5 pb-8 safe-pb shadow-2xl animate-fade-in">
+            <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-4" />
+            <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
-                  <TrendingUp className="h-4 w-4 text-zinc-950 stroke-[2.5]" />
+                <div className="h-9 w-9 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-sm font-bold text-emerald-300">
+                  {user?.displayName?.[0]?.toUpperCase() || 'Z'}
                 </div>
-                <span className="text-sm font-bold text-white">Zahid TradeBook</span>
+                <div>
+                  <div className="text-sm font-semibold text-white">{user?.displayName || 'Zahid'}</div>
+                  <div className="text-[11px] text-zinc-400 num">{user?.phone}</div>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="p-1.5 text-zinc-400 hover:text-white"
+                className="p-2 rounded-full bg-white/[0.06] text-zinc-300"
+                aria-label="Close menu"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            {renderSidebarLinks(true)}
-          </aside>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {MORE_LINKS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-xs font-medium transition-all active:scale-[0.98]',
+                        isActive
+                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                          : 'bg-white/[0.03] border-white/[0.07] text-zinc-200',
+                      )
+                    }
+                  >
+                    <Icon className="h-4 w-4 text-emerald-400 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="mt-4 w-full flex items-center justify-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 py-3 text-xs font-semibold text-red-400 active:scale-[0.99]"
+            >
+              <LogOut className="h-4 w-4" /> Sign Out
+            </button>
+          </div>
         </div>
       )}
 
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Navigation */}
-        <header className="sticky top-0 z-20 h-16 border-b border-white/[0.07] bg-[#090b0f]/90 backdrop-blur-md px-4 lg:px-6 flex items-center justify-between gap-3 no-print">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="md:hidden p-2 rounded-lg text-zinc-300 hover:bg-white/[0.06]"
-              aria-label="Open menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+        <header className="sticky top-0 z-20 h-14 md:h-16 safe-pt border-b border-white/[0.07] bg-[#090b0f]/95 backdrop-blur-xl px-3.5 lg:px-6 flex items-center justify-between gap-2 sm:gap-3 no-print">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {/* Mobile compact brand mark (no hamburger — uses native bottom tab bar) */}
+            <NavLink to="/" className="flex md:hidden items-center gap-2 min-w-0">
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20">
+                <TrendingUp className="h-4 w-4 text-zinc-950 stroke-[2.5]" />
+              </div>
+              <span className="text-sm font-bold tracking-tight text-white truncate">
+                TradeBook
+              </span>
+            </NavLink>
 
-            <div className="hidden sm:flex flex-col">
+            <div className="hidden md:flex flex-col">
               <span className="text-[11px] font-medium text-zinc-400">
                 {format(new Date(), 'EEEE, dd MMMM yyyy')}
               </span>
@@ -262,14 +310,14 @@ export const AppShell: React.FC = () => {
 
           <div className="flex items-center gap-2 sm:gap-3">
             {/* Account Balance Pill */}
-            <div className="hidden sm:flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-1.5">
-              <Wallet className="h-3.5 w-3.5 text-emerald-400" />
+            <div className="flex items-center gap-1.5 sm:gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 sm:px-3 py-1 sm:py-1.5">
+              <Wallet className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-400 shrink-0" />
               <div className="leading-none">
-                <div className="text-[9px] uppercase tracking-wider text-emerald-300/70">
+                <div className="hidden sm:block text-[9px] uppercase tracking-wider text-emerald-300/70">
                   Balance
                 </div>
-                <div className="text-xs font-semibold text-emerald-300 num">
-                  {formatCurrency(currentBalance, currency)}
+                <div className="text-[11px] sm:text-xs font-semibold text-emerald-300 num whitespace-nowrap">
+                  {formatCurrency(currentBalance, currency, { compact: false })}
                 </div>
               </div>
             </div>
@@ -411,9 +459,79 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page body */}
-        <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto animate-fade-in">
+        <main className="flex-1 p-3.5 pb-24 md:p-6 md:pb-6 max-w-[1600px] w-full mx-auto animate-fade-in">
           <Outlet />
         </main>
+
+        {/* Mobile Native Bottom Navigation Bar (hidden on desktop md+) */}
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-white/[0.08] bg-[#090b0f]/95 backdrop-blur-xl safe-pb no-print"
+        >
+          <div className="grid grid-cols-5 items-center h-16 px-1">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium transition-colors',
+                  isActive ? 'text-emerald-400' : 'text-zinc-500',
+                )
+              }
+            >
+              <LayoutDashboard className="h-5 w-5" />
+              <span>Home</span>
+            </NavLink>
+
+            <NavLink
+              to="/journal"
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium transition-colors',
+                  isActive ? 'text-emerald-400' : 'text-zinc-500',
+                )
+              }
+            >
+              <BookOpen className="h-5 w-5" />
+              <span>Journal</span>
+            </NavLink>
+
+            <div className="flex items-center justify-center">
+              <NavLink
+                to="/add-trade"
+                aria-label="Add trade"
+                className="h-12 w-12 -mt-5 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-zinc-950 flex items-center justify-center shadow-lg shadow-emerald-500/35 border-4 border-[#07080a] active:scale-95 transition-transform"
+              >
+                <PlusCircle className="h-6 w-6 stroke-[2.2]" />
+              </NavLink>
+            </div>
+
+            <NavLink
+              to="/calendar"
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium transition-colors',
+                  isActive ? 'text-emerald-400' : 'text-zinc-500',
+                )
+              }
+            >
+              <Calendar className="h-5 w-5" />
+              <span>Calendar</span>
+            </NavLink>
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className={cn(
+                'flex flex-col items-center justify-center gap-1 py-1 text-[10px] font-medium transition-colors',
+                mobileOpen ? 'text-emerald-400' : 'text-zinc-500',
+              )}
+            >
+              <Menu className="h-5 w-5" />
+              <span>More</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );

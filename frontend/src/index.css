@@ -30,13 +30,29 @@
     @apply border-border;
   }
 
+  html,
+  body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
   body {
     background-color: #07080a;
     background-image: radial-gradient(circle at top right, rgba(16, 185, 129, 0.05), transparent 40%),
       radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.03), transparent 40%);
     color: hsl(var(--foreground));
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Prevent iOS auto-zoom when focusing inputs on mobile */
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   /* Tabular numerals for crisp financial alignments */
@@ -78,6 +94,19 @@
   }
   .surface-card-hover {
     @apply surface-card transition-all duration-200 hover:border-emerald-500/25 hover:bg-[#12151c];
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .safe-pb {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  .safe-pt {
+    padding-top: env(safe-area-inset-top);
   }
 }
 
