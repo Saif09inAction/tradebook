@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
+import { LandingPage } from '@/pages/LandingPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { TradeJournalPage } from '@/pages/TradeJournalPage';
 import { AddTradePage } from '@/pages/AddTradePage';
@@ -54,10 +55,29 @@ const OwnerOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+const HomeRoute: React.FC = () => {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#07080a]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-7 w-7 animate-spin text-emerald-400" />
+          <span className="text-xs text-zinc-400">Loading Trade Book...</span>
+        </div>
+      </div>
+    );
+  }
+  if (!user) return <LandingPage />;
+  return (
+    <AppShell />
+  );
+};
+
 export const App: React.FC = () => (
   <AuthProvider>
     <BrowserRouter>
       <Routes>
+        <Route path="/welcome" element={<LandingPage />} />
         <Route
           path="/login"
           element={
@@ -67,6 +87,10 @@ export const App: React.FC = () => (
           }
         />
 
+        <Route element={<HomeRoute />}>
+          <Route index element={<DashboardPage />} />
+        </Route>
+
         <Route
           element={
             <ProtectedRoute>
@@ -74,7 +98,6 @@ export const App: React.FC = () => (
             </ProtectedRoute>
           }
         >
-          <Route path="/" element={<DashboardPage />} />
           <Route path="/journal" element={<TradeJournalPage />} />
           <Route path="/daily-journal" element={<DailyJournalPage />} />
           <Route path="/add-trade" element={<AddTradePage />} />
