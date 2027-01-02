@@ -5,7 +5,7 @@ services:
     plan: free
     region: singapore
     branch: main
-    buildCommand: npm ci && npm run build --workspace=shared && npm run build --workspace=backend
+    buildCommand: npm ci --include=dev && npm run build --workspace=shared && npm run build --workspace=backend
     startCommand: npm run start --workspace=backend
     healthCheckPath: /api/health
     envVars:
