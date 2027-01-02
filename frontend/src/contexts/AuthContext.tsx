@@ -9,13 +9,14 @@ import {
   signInWithPopup,
   signOut as fbSignOut,
 } from 'firebase/auth';
-import type { UserProfile, UserSettings } from '@tradebook/shared';
+import type { PlatformConfig, UserProfile, UserSettings } from '@tradebook/shared';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import { apiRequest } from '@/lib/api';
 
 interface AuthContextValue {
   user: UserProfile | null;
   settings: UserSettings | null;
+  platformConfig: PlatformConfig | null;
   currentBalance: number;
   unreadNotifications: number;
   loading: boolean;
@@ -32,6 +33,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshSettings: () => Promise<void>;
+  refreshPlatformConfig: () => Promise<void>;
   refreshBalance: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
 }
@@ -41,9 +43,23 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [settings, setSettings] = useState<UserSettings | null>(null);
+  const [platformConfig, setPlatformConfig] = useState<PlatformConfig | null>(null);
   const [currentBalance, setCurrentBalance] = useState<number>(0);
   const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
+
+  const refreshPlatformConfig = useCallback(async () => {
+    try {
+      const cfg = await apiRequest<PlatformConfig>('/api/platform/status', { skipAuth: true });
+      setPlatformConfig(cfg);
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPlatformConfig();
+  }, [refreshPlatformConfig]);
 
   const refreshProfile = useCallback(async () => {
     const res = await apiRequest<{ user: UserProfile }>('/api/auth/me');
@@ -209,6 +225,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         settings,
+        platformConfig,
         currentBalance,
         unreadNotifications,
         loading,
@@ -219,6 +236,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         refreshProfile,
         refreshSettings,
+        refreshPlatformConfig,
         refreshBalance,
         refreshNotifications,
       }}

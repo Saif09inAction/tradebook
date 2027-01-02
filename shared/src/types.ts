@@ -439,3 +439,29 @@ export interface BehavioralPattern {
   recommendation: string;
   metricValue?: string;
 }
+
+export interface PlatformConfig {
+  allowPublicSignup: boolean;
+  allowGoogleLogin: boolean;
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  announcementEnabled: boolean;
+  announcementMessage: string;
+  announcementType: 'info' | 'warning' | 'success';
+  aiInsightsEnabled: boolean;
+  liveMarketQuotesEnabled: boolean;
+  maxUsersPerWorkspace: number;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  action: string;
+  actorUid: string;
+  actorName: string;
+  targetUid?: string;
+  targetLabel?: string;
+  details?: string;
+  createdAt: string;
+}

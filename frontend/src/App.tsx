@@ -36,6 +36,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   if (!user) {
     return <Navigate to="/" replace />;
   }
+  // Owner operates strictly in the Master Control Center
+  if (user.role === 'owner') {
+    return <Navigate to="/master" replace />;
+  }
 
   return <>{children}</>;
 };
@@ -68,6 +72,7 @@ const HomeRoute: React.FC = () => {
     );
   }
   if (!user) return <LandingPage />;
+  if (user.role === 'owner') return <Navigate to="/master" replace />;
   return (
     <AppShell />
   );
@@ -110,14 +115,16 @@ export const App: React.FC = () => (
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route
-            path="/master"
-            element={
-              <OwnerOnlyRoute>
-                <MasterDashboardPage />
-              </OwnerOnlyRoute>
-            }
-          />
+        <Route
+          path="/master"
+          element={
+            <OwnerOnlyRoute>
+              <AppShell />
+            </OwnerOnlyRoute>
+          }
+        >
+          <Route index element={<MasterDashboardPage />} />
+        </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { UserProfile, UserRole } from '@tradebook/shared';
 import { getAdminAuth, getDb, isFirebaseAdminReady, getFirebaseInitError } from '../config/firebase.js';
+import { getPlatformConfig } from '../services/platformService.js';
 
 export interface AuthUser {
   uid: string;
@@ -87,6 +88,18 @@ export const requireAuth = async (
       email: profile.email,
       role: profile.role,
     };
+
+    // Enforce global maintenance mode for non-owners (allow /auth/me & /auth/logout so UI handles cleanly)
+    if (profile.role !== 'owner' && !req.originalUrl.includes('/api/auth/')) {
+      const cfg = await getPlatformConfig();
+      if (cfg.maintenanceMode) {
+        res.status(503).json({
+          error: 'MAINTENANCE',
+          message: cfg.maintenanceMessage || 'Scheduled maintenance in progress.',
+        });
+        return;
+      }
+    }
 
     next();
   } catch (err) {

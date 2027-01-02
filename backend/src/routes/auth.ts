@@ -27,6 +27,7 @@ import {
   defaultUserSettings,
   getUserProfileByPhone,
 } from '../services/store.js';
+import { getPlatformConfig, logAuditEvent } from '../services/platformService.js';
 import type { UserProfile } from '@tradebook/shared';
 
 export const authRouter = Router();
@@ -54,6 +55,14 @@ authRouter.post(
   validateBody(signupSchema),
   async (req, res, next) => {
     try {
+      const cfg = await getPlatformConfig();
+      if (!cfg.allowPublicSignup) {
+        throw new AppError(403, 'SIGNUP_DISABLED', 'Public sign-ups are currently paused by the administrator.');
+      }
+      if (cfg.maintenanceMode) {
+        throw new AppError(503, 'MAINTENANCE', cfg.maintenanceMessage || 'Scheduled maintenance in progress.');
+      }
+
       const { displayName, phone, email, password } = req.body;
       // Every self-registered user gets their own isolated workspace as workspace admin
       const user = await createUserAccount({
@@ -62,6 +71,14 @@ authRouter.post(
         email: email || undefined,
         password,
         role: 'admin',
+      });
+      await logAuditEvent({
+        action: 'USER_SIGNUP',
+        actorUid: user.uid,
+        actorName: user.displayName,
+        targetUid: user.uid,
+        targetLabel: user.displayName,
+        details: `Self-registered via mobile (${user.phone})`,
       });
       const customToken = await getAdminAuth().createCustomToken(user.uid, {
         role: user.role,
@@ -87,6 +104,11 @@ authRouter.post('/google', ensureFirebaseReady, async (req, res, next) => {
     const userRef = db.collection(COLLECTIONS.users).doc(decoded.uid);
     const snap = await userRef.get();
     const now = new Date().toISOString();
+
+    const cfg = await getPlatformConfig();
+    if (!cfg.allowGoogleLogin && (!snap.exists || (snap.data() as UserProfile).role !== 'owner')) {
+      throw new AppError(403, 'GOOGLE_LOGIN_DISABLED', 'Google sign-in is currently disabled by the administrator.');
+    }
 
     if (snap.exists) {
       const existing = snap.data() as UserProfile;
@@ -127,6 +149,15 @@ authRouter.post('/google', ensureFirebaseReady, async (req, res, next) => {
     batch.set(userRef, profile);
     batch.set(db.collection(COLLECTIONS.settings).doc(decoded.uid), defaultUserSettings(decoded.uid));
     await batch.commit();
+
+    await logAuditEvent({
+      action: 'GOOGLE_SIGNUP',
+      actorUid: profile.uid,
+      actorName: profile.displayName,
+      targetUid: profile.uid,
+      targetLabel: profile.displayName,
+      details: `First-time Google Sign-In (${email})`,
+    });
 
     res.status(201).json({ user: profile, isNewUser: true });
   } catch (err) {

@@ -47,9 +47,10 @@ const NAV_ITEMS = [
 ];
 
 export const AppShell: React.FC = () => {
-  const { user, settings, currentBalance, unreadNotifications, logout, refreshNotifications } =
+  const { user, settings, platformConfig, currentBalance, unreadNotifications, logout, refreshNotifications } =
     useAuth();
   const navigate = useNavigate();
+  const isOwner = user?.role === 'owner';
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -114,67 +115,70 @@ export const AppShell: React.FC = () => {
 
   const renderSidebarLinks = (mobile = false) => (
     <nav className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto">
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        return (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            onClick={() => mobile && setMobileOpen(false)}
-            title={collapsed && !mobile ? item.label : undefined}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-150',
-                isActive
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shadow-sm'
-                  : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100 border border-transparent',
-                collapsed && !mobile && 'justify-center px-2',
-              )
-            }
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            {(!collapsed || mobile) && <span className="truncate">{item.label}</span>}
-          </NavLink>
-        );
-      })}
+      {isOwner ? (
+        <NavLink
+          to="/master"
+          onClick={() => mobile && setMobileOpen(false)}
+          className={({ isActive }) =>
+            cn(
+              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all',
+              isActive
+                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shadow-sm'
+                : 'text-zinc-300 hover:bg-white/[0.05] hover:text-zinc-100 border border-transparent',
+              collapsed && !mobile && 'justify-center px-2',
+            )
+          }
+        >
+          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />
+          {(!collapsed || mobile) && <span className="truncate">Master Control</span>}
+        </NavLink>
+      ) : (
+        <>
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => mobile && setMobileOpen(false)}
+                title={collapsed && !mobile ? item.label : undefined}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-150',
+                    isActive
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shadow-sm'
+                      : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100 border border-transparent',
+                    collapsed && !mobile && 'justify-center px-2',
+                  )
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                {(!collapsed || mobile) && <span className="truncate">{item.label}</span>}
+              </NavLink>
+            );
+          })}
 
-      {/* Quick shortcut to AI Trading Insights */}
-      {(!collapsed || mobile) && (
-        <div className="pt-4 mt-4 border-t border-white/[0.06]">
-          <NavLink
-            to="/insights"
-            onClick={() => mobile && setMobileOpen(false)}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all',
-                isActive
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
-                  : 'text-emerald-400/90 hover:bg-emerald-500/10 border border-emerald-500/15',
-              )
-            }
-          >
-            <Sparkles className="h-4 w-4 shrink-0" />
-            <span className="truncate">Trading Insights</span>
-          </NavLink>
-          {user?.role === 'owner' && (
-            <NavLink
-              to="/master"
-              onClick={() => mobile && setMobileOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  'mt-1.5 flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all',
-                  isActive
-                    ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                    : 'text-amber-300/90 hover:bg-amber-500/10 border border-amber-500/15',
-                )
-              }
-            >
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span className="truncate">Master Dashboard</span>
-            </NavLink>
+          {(!collapsed || mobile) && (
+            <div className="pt-4 mt-4 border-t border-white/[0.06]">
+              <NavLink
+                to="/insights"
+                onClick={() => mobile && setMobileOpen(false)}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all',
+                    isActive
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
+                      : 'text-emerald-400/90 hover:bg-emerald-500/10 border border-emerald-500/15',
+                  )
+                }
+              >
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span className="truncate">Trading Insights</span>
+              </NavLink>
+            </div>
           )}
-        </div>
+        </>
       )}
     </nav>
   );
@@ -336,18 +340,20 @@ export const AppShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Account Balance Pill */}
-            <div className="flex items-center gap-1.5 sm:gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 sm:px-3 py-1 sm:py-1.5">
-              <Wallet className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-400 shrink-0" />
-              <div className="leading-none">
-                <div className="hidden sm:block text-[9px] uppercase tracking-wider text-emerald-300/70">
-                  Balance
-                </div>
-                <div className="text-[11px] sm:text-xs font-semibold text-emerald-300 num whitespace-nowrap">
-                  {formatCurrency(currentBalance, currency, { compact: false })}
+            {/* Account Balance Pill (hidden for Owner master mode) */}
+            {!isOwner && (
+              <div className="flex items-center gap-1.5 sm:gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.07] px-2.5 sm:px-3 py-1 sm:py-1.5">
+                <Wallet className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-emerald-400 shrink-0" />
+                <div className="leading-none">
+                  <div className="hidden sm:block text-[9px] uppercase tracking-wider text-emerald-300/70">
+                    Balance
+                  </div>
+                  <div className="text-[11px] sm:text-xs font-semibold text-emerald-300 num whitespace-nowrap">
+                    {formatCurrency(currentBalance, currency, { compact: false })}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Notifications */}
             <div className="relative">
@@ -460,17 +466,19 @@ export const AppShell: React.FC = () => {
                     <div className="text-[11px] text-zinc-400 num">{user?.phone}</div>
                     <Badge className="mt-1.5 uppercase text-[9px]">{user?.role}</Badge>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full justify-start"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      navigate('/settings');
-                    }}
-                  >
-                    <User className="h-3.5 w-3.5" /> Profile & Settings
-                  </Button>
+                  {!isOwner && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full justify-start"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        navigate('/settings');
+                      }}
+                    >
+                      <User className="h-3.5 w-3.5" /> Profile & Settings
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -485,12 +493,42 @@ export const AppShell: React.FC = () => {
           </div>
         </header>
 
+        {/* Global Announcement Banner (visible to traders when enabled by Owner) */}
+        {platformConfig?.announcementEnabled && platformConfig.announcementMessage && !isOwner && (
+          <div
+            className={cn(
+              'px-4 py-2 text-xs text-center font-medium border-b no-print',
+              platformConfig.announcementType === 'warning'
+                ? 'bg-amber-500/15 border-amber-500/25 text-amber-200'
+                : platformConfig.announcementType === 'success'
+                  ? 'bg-emerald-500/15 border-emerald-500/25 text-emerald-200'
+                  : 'bg-sky-500/15 border-sky-500/25 text-sky-200',
+            )}
+          >
+            {platformConfig.announcementMessage}
+          </div>
+        )}
+
         {/* Page body */}
         <main className="flex-1 p-3.5 pb-24 md:p-6 md:pb-6 max-w-[1600px] w-full mx-auto animate-fade-in">
-          <Outlet />
+          {platformConfig?.maintenanceMode && !isOwner ? (
+            <div className="max-w-lg mx-auto mt-16 surface-card p-8 text-center space-y-3 border-amber-500/30 bg-amber-500/[0.06]">
+              <AlertTriangle className="h-8 w-8 text-amber-300 mx-auto" />
+              <h2 className="text-lg font-bold text-white">Scheduled Maintenance</h2>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                {platformConfig.maintenanceMessage || 'We are updating Trade Book. Please check back shortly.'}
+              </p>
+              <Button variant="outline" size="sm" onClick={handleLogout}>
+                Sign Out
+              </Button>
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
 
-        {/* Mobile Native Bottom Navigation Bar (hidden on desktop md+) */}
+        {/* Mobile Native Bottom Navigation Bar (hidden on desktop md+ and Owner mode) */}
+        {!isOwner && (
         <nav
           aria-label="Mobile navigation"
           className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-white/[0.08] bg-[#090b0f]/95 backdrop-blur-xl safe-pb no-print"
@@ -559,6 +597,7 @@ export const AppShell: React.FC = () => {
             </button>
           </div>
         </nav>
+        )}
       </div>
     </div>
   );

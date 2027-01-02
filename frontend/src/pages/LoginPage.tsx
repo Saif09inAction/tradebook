@@ -23,12 +23,16 @@ import { Label } from '@/components/ui/label';
 type Mode = 'login' | 'signup' | 'forgot' | 'reset';
 
 export const LoginPage: React.FC = () => {
-  const { login, signup, loginWithGoogle, firebaseReady } = useAuth();
+  const { login, signup, loginWithGoogle, firebaseReady, platformConfig } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
+  const allowSignup = platformConfig?.allowPublicSignup !== false;
+  const allowGoogle = platformConfig?.allowGoogleLogin !== false;
+  const isMaintenance = Boolean(platformConfig?.maintenanceMode);
+
   const [mode, setMode] = useState<Mode>(
-    searchParams.get('mode') === 'signup' ? 'signup' : 'login',
+    searchParams.get('mode') === 'signup' && allowSignup ? 'signup' : 'login',
   );
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -214,7 +218,13 @@ export const LoginPage: React.FC = () => {
             </div>
           )}
 
-          {(mode === 'login' || mode === 'signup') && (
+          {isMaintenance && (
+            <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+              {platformConfig?.maintenanceMessage || 'Scheduled maintenance in progress. Only the Owner can sign in right now.'}
+            </div>
+          )}
+
+          {(mode === 'login' || mode === 'signup') && allowSignup && (
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/[0.04] p-1 border border-white/[0.07] mb-5">
               <button
                 type="button"
@@ -445,7 +455,7 @@ export const LoginPage: React.FC = () => {
             </form>
           )}
 
-          {(mode === 'login' || mode === 'signup') && (
+          {(mode === 'login' || mode === 'signup') && allowGoogle && (
             <div className="mt-4 space-y-3">
               <div className="relative flex items-center justify-center">
                 <div className="w-full border-t border-white/[0.08]" />

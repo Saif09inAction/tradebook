@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   createUserSchema,
   updateUserAdminSchema,
@@ -10,11 +11,38 @@ import { validateBody } from '../middleware/validate.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { createUserAccount, setUserPassword } from '../services/authService.js';
 import { COLLECTIONS } from '../services/store.js';
+import { createNotification } from '../services/notificationService.js';
+import {
+  getPlatformConfig,
+  listAuditLogs,
+  logAuditEvent,
+  updatePlatformConfig,
+} from '../services/platformService.js';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRoles('owner', 'admin'));
 
-// Safe public-to-admin metadata serializer (never exposes password hashes or trading data)
+const platformConfigUpdateSchema = z.object({
+  allowPublicSignup: z.boolean().optional(),
+  allowGoogleLogin: z.boolean().optional(),
+  maintenanceMode: z.boolean().optional(),
+  maintenanceMessage: z.string().max(400).optional(),
+  announcementEnabled: z.boolean().optional(),
+  announcementMessage: z.string().max(400).optional(),
+  announcementType: z.enum(['info', 'warning', 'success']).optional(),
+  aiInsightsEnabled: z.boolean().optional(),
+  liveMarketQuotesEnabled: z.boolean().optional(),
+  maxUsersPerWorkspace: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+const broadcastSchema = z.object({
+  title: z.string().trim().min(2).max(100),
+  message: z.string().trim().min(4).max(500),
+  severity: z.enum(['info', 'success', 'warning', 'danger']).default('info'),
+  audience: z.enum(['all', 'admins_only']).default('all'),
+});
+
+// Safe metadata serializer (NEVER exposes password hashes or private trading data)
 const sanitizeUserMeta = (doc: FirebaseFirestore.DocumentSnapshot): UserProfile => {
   const data = doc.data() as Omit<UserProfile, 'uid'>;
   return {
@@ -52,20 +80,22 @@ adminRouter.get('/users', async (req, res, next) => {
 // GET /api/admin/master/overview — OWNER ONLY: all accounts & sub-users metadata (ZERO private trading data)
 adminRouter.get('/master/overview', requireRoles('owner'), async (_req, res, next) => {
   try {
-    const snap = await getDb().collection(COLLECTIONS.users).get();
+    const [snap, config] = await Promise.all([
+      getDb().collection(COLLECTIONS.users).get(),
+      getPlatformConfig(true),
+    ]);
+
     const allUsers = snap.docs
       .map(sanitizeUserMeta)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-    // Group into workspace roots + their nested sub-users
     const workspaceMap = new Map<
       string,
-      {
-        workspaceId: string;
-        owner: UserProfile | null;
-        subUsers: UserProfile[];
-      }
+      { workspaceId: string; owner: UserProfile | null; subUsers: UserProfile[] }
     >();
+
+    const signupByDate = new Map<string, number>();
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
     for (const u of allUsers) {
       const wsId = u.workspaceId || u.uid;
@@ -74,20 +104,24 @@ adminRouter.get('/master/overview', requireRoles('owner'), async (_req, res, nex
         owner: null,
         subUsers: [],
       };
-      if (u.uid === wsId) {
-        entry.owner = u;
-      } else {
-        entry.subUsers.push(u);
-      }
+      if (u.uid === wsId) entry.owner = u;
+      else entry.subUsers.push(u);
       workspaceMap.set(wsId, entry);
+
+      const d = u.createdAt.slice(0, 10);
+      signupByDate.set(d, (signupByDate.get(d) ?? 0) + 1);
     }
 
     const workspaces = Array.from(workspaceMap.values()).sort((a, b) => {
-      // Put platform owner workspace first
       if (a.owner?.role === 'owner') return -1;
       if (b.owner?.role === 'owner') return 1;
       return (b.owner?.createdAt ?? '').localeCompare(a.owner?.createdAt ?? '');
     });
+
+    const signupTrend = Array.from(signupByDate.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .slice(-14)
+      .map(([date, count]) => ({ date, count }));
 
     const stats = {
       totalUsers: allUsers.length,
@@ -95,29 +129,162 @@ adminRouter.get('/master/overview', requireRoles('owner'), async (_req, res, nex
       totalSubUsers: allUsers.filter((u) => (u.workspaceId || u.uid) !== u.uid).length,
       activeUsers: allUsers.filter((u) => u.status === 'active').length,
       disabledUsers: allUsers.filter((u) => u.status === 'disabled').length,
+      newLast7Days: allUsers.filter((u) => u.createdAt >= sevenDaysAgo).length,
+      googleUsers: allUsers.filter((u) => !u.phone && Boolean(u.email)).length,
+      mobileUsers: allUsers.filter((u) => Boolean(u.phone)).length,
     };
 
-    res.json({ stats, workspaces, users: allUsers });
+    res.json({ stats, workspaces, users: allUsers, signupTrend, config });
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/admin/users — creates a sub-user inside caller's workspace (or chosen workspace for Owner)
-adminRouter.post(
-  '/users',
-  validateBody(createUserSchema),
+// GET /api/admin/master/config — OWNER ONLY
+adminRouter.get('/master/config', requireRoles('owner'), async (_req, res, next) => {
+  try {
+    const config = await getPlatformConfig(true);
+    res.json({ config });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/admin/master/config — OWNER ONLY: live global platform switches
+adminRouter.put(
+  '/master/config',
+  requireRoles('owner'),
+  validateBody(platformConfigUpdateSchema),
   async (req, res, next) => {
     try {
-      // Nobody can create another Owner via API
+      const config = await updatePlatformConfig(req.body, req.user!.displayName);
+      await logAuditEvent({
+        action: 'PLATFORM_CONFIG_UPDATED',
+        actorUid: req.user!.uid,
+        actorName: req.user!.displayName,
+        details: Object.entries(req.body)
+          .map(([k, v]) => `${k}=${String(v)}`)
+          .join(', '),
+      });
+      res.json({ config, message: 'Platform controls updated live.' });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// GET /api/admin/master/audit — OWNER ONLY
+adminRouter.get('/master/audit', requireRoles('owner'), async (_req, res, next) => {
+  try {
+    const logs = await listAuditLogs(120);
+    res.json({ logs });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/admin/master/broadcast — OWNER ONLY: send in-app notification to workspaces
+adminRouter.post(
+  '/master/broadcast',
+  requireRoles('owner'),
+  validateBody(broadcastSchema),
+  async (req, res, next) => {
+    try {
+      const { title, message, severity, audience } = req.body;
+      const snap = await getDb().collection(COLLECTIONS.users).get();
+      const users = snap.docs.map(sanitizeUserMeta);
+
+      // Notifications are scoped by workspaceId
+      const targetWorkspaceIds = new Set<string>();
+      for (const u of users) {
+        if (u.status !== 'active') continue;
+        if (u.role === 'owner') continue;
+        if (audience === 'admins_only' && u.role !== 'admin') continue;
+        targetWorkspaceIds.add(u.workspaceId || u.uid);
+      }
+
+      await Promise.all(
+        Array.from(targetWorkspaceIds).map((wsId) =>
+          createNotification({
+            userId: wsId,
+            type: 'system',
+            severity,
+            title,
+            message,
+          }),
+        ),
+      );
+
+      await logAuditEvent({
+        action: 'BROADCAST_SENT',
+        actorUid: req.user!.uid,
+        actorName: req.user!.displayName,
+        details: `Sent "${title}" to ${targetWorkspaceIds.size} workspace(s) (${audience})`,
+      });
+
+      res.json({
+        sentTo: targetWorkspaceIds.size,
+        message: `Broadcast delivered to ${targetWorkspaceIds.size} workspace(s).`,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// GET /api/admin/master/export-csv — OWNER ONLY: metadata CSV (zero private trading data)
+adminRouter.get('/master/export-csv', requireRoles('owner'), async (_req, res, next) => {
+  try {
+    const snap = await getDb().collection(COLLECTIONS.users).get();
+    const users = snap.docs.map(sanitizeUserMeta);
+    const headers = ['UID', 'Name', 'Phone', 'Email', 'Role', 'Status', 'Workspace ID', 'Created At', 'Last Login'];
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = users.map((u) =>
+      [u.uid, u.displayName, u.phone, u.email ?? '', u.role, u.status, u.workspaceId ?? u.uid, u.createdAt, u.lastLoginAt ?? '']
+        .map(esc)
+        .join(','),
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="tradebook-users-directory.csv"');
+    res.send([headers.join(','), ...rows].join('\n'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/admin/users — creates sub-user (or new workspace account for Owner)
+adminRouter.post(
+  '/users',
+  validateBody(createUserSchema.extend({ workspaceId: z.string().optional() })),
+  async (req, res, next) => {
+    try {
       if (req.body.role === 'owner') {
         throw new AppError(403, 'FORBIDDEN', 'Owner accounts cannot be created here.');
       }
 
-      const targetWorkspaceId =
-        req.user!.role === 'owner' && typeof req.body.workspaceId === 'string' && req.body.workspaceId.trim()
-          ? req.body.workspaceId.trim()
+      const isOwner = req.user!.role === 'owner';
+      const newWorkspaceRequested = isOwner && req.body.workspaceId === '__NEW__';
+      const targetWorkspaceId = newWorkspaceRequested
+        ? undefined
+        : isOwner && req.body.workspaceId
+          ? req.body.workspaceId
           : req.user!.workspaceId;
+
+      // Enforce max sub-users cap for non-owner admins
+      if (!isOwner && targetWorkspaceId) {
+        const cfg = await getPlatformConfig();
+        const existingSnap = await getDb().collection(COLLECTIONS.users).get();
+        const countInWs = existingSnap.docs.filter(
+          (d) => ((d.data() as UserProfile).workspaceId || d.id) === targetWorkspaceId,
+        ).length;
+        if (countInWs >= cfg.maxUsersPerWorkspace) {
+          throw new AppError(
+            403,
+            'WORKSPACE_LIMIT',
+            `Maximum limit of ${cfg.maxUsersPerWorkspace} users per workspace reached.`,
+          );
+        }
+      }
 
       const user = await createUserAccount({
         phone: req.body.phone,
@@ -128,12 +295,40 @@ adminRouter.post(
         workspaceId: targetWorkspaceId,
         createdByUid: req.user!.uid,
       });
+
+      await logAuditEvent({
+        action: newWorkspaceRequested ? 'WORKSPACE_CREATED' : 'SUBUSER_CREATED',
+        actorUid: req.user!.uid,
+        actorName: req.user!.displayName,
+        targetUid: user.uid,
+        targetLabel: user.displayName,
+        details: `Role: ${user.role}, Phone: ${user.phone}`,
+      });
+
       res.status(201).json({ user });
     } catch (err) {
       next(err);
     }
   },
 );
+
+// POST /api/admin/users/:uid/revoke — OWNER ONLY: force sign-out a user from all devices
+adminRouter.post('/users/:uid/revoke', requireRoles('owner'), async (req, res, next) => {
+  try {
+    const targetUid = req.params.uid;
+    await getAdminAuth().revokeRefreshTokens(targetUid);
+    await logAuditEvent({
+      action: 'SESSIONS_REVOKED',
+      actorUid: req.user!.uid,
+      actorName: req.user!.displayName,
+      targetUid,
+      details: 'Forced logout on all active devices',
+    });
+    res.json({ message: 'All active sessions revoked for user.' });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // PATCH /api/admin/users/:uid — edit name, email, role, status, or reset password
 adminRouter.patch(
@@ -150,20 +345,15 @@ adminRouter.patch(
       const existing = sanitizeUserMeta(snap);
       const isOwner = req.user!.role === 'owner';
 
-      // Non-owner admins can ONLY edit users inside their own workspace
       if (!isOwner && (existing.workspaceId || existing.uid) !== req.user!.workspaceId) {
         throw new AppError(403, 'FORBIDDEN', 'You can only manage users in your own workspace.');
       }
-
-      // Platform Owner account is protected from modification by non-owners
       if (existing.role === 'owner' && !isOwner) {
         throw new AppError(403, 'OWNER_PROTECTED', 'The Owner account cannot be edited or modified.');
       }
-
       if (req.body.role === 'owner' && !isOwner) {
         throw new AppError(403, 'FORBIDDEN', 'Only the Owner can hold the Owner role.');
       }
-
       if (targetUid === req.user!.uid && req.body.status === 'disabled') {
         throw new AppError(400, 'INVALID_ACTION', 'You cannot disable your own account.');
       }
@@ -188,6 +378,15 @@ adminRouter.patch(
         await setUserPassword(targetUid, req.body.newPassword);
       }
 
+      await logAuditEvent({
+        action: req.body.newPassword ? 'PASSWORD_RESET_BY_ADMIN' : 'USER_UPDATED',
+        actorUid: req.user!.uid,
+        actorName: req.user!.displayName,
+        targetUid,
+        targetLabel: req.body.displayName ?? existing.displayName,
+        details: Object.keys(req.body).join(', '),
+      });
+
       const updatedSnap = await ref.get();
       res.json({ user: sanitizeUserMeta(updatedSnap) });
     } catch (err) {
@@ -196,7 +395,7 @@ adminRouter.patch(
   },
 );
 
-// DELETE /api/admin/users/:uid — owner can delete any non-owner; admin can delete sub-users in their workspace
+// DELETE /api/admin/users/:uid
 adminRouter.delete('/users/:uid', async (req, res, next) => {
   try {
     const targetUid = req.params.uid;
@@ -215,12 +414,9 @@ adminRouter.delete('/users/:uid', async (req, res, next) => {
 
     const existing = sanitizeUserMeta(snap);
 
-    // Nobody can delete the platform Owner account
     if (existing.role === 'owner') {
       throw new AppError(403, 'OWNER_PROTECTED', 'The Owner account is protected and cannot be deleted.');
     }
-
-    // Non-owner admins can only delete non-owner sub-users inside their own workspace
     if (!isOwner && (existing.workspaceId || existing.uid) !== req.user!.workspaceId) {
       throw new AppError(403, 'FORBIDDEN', 'You can only delete users in your own workspace.');
     }
@@ -229,7 +425,6 @@ adminRouter.delete('/users/:uid', async (req, res, next) => {
     batch.delete(userRef);
     batch.delete(db.collection(COLLECTIONS.authCredentials).doc(targetUid));
     batch.delete(db.collection(COLLECTIONS.passwordResets).doc(targetUid));
-    // Only delete settings doc if it belongs to this workspace root
     if ((existing.workspaceId || existing.uid) === targetUid) {
       batch.delete(db.collection(COLLECTIONS.settings).doc(targetUid));
     }
@@ -238,8 +433,17 @@ adminRouter.delete('/users/:uid', async (req, res, next) => {
     try {
       await getAdminAuth().deleteUser(targetUid);
     } catch {
-      // User may already have been removed from Firebase Auth
+      // May already be removed from Firebase Auth
     }
+
+    await logAuditEvent({
+      action: 'USER_DELETED',
+      actorUid: req.user!.uid,
+      actorName: req.user!.displayName,
+      targetUid,
+      targetLabel: existing.displayName,
+      details: `Deleted ${existing.role} account`,
+    });
 
     res.json({ message: 'User account deleted.', uid: targetUid });
   } catch (err) {

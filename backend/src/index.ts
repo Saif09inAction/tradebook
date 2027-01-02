@@ -17,6 +17,7 @@ import { reportsRouter } from './routes/reports.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { settingsRouter } from './routes/settings.js';
 import { adminRouter } from './routes/admin.js';
+import { platformRouter } from './routes/platform.js';
 
 const app = express();
 
@@ -60,6 +61,7 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+app.use('/api/platform', platformRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/trades', tradesRouter);
 app.use('/api/journal', journalRouter);

@@ -12,6 +12,7 @@ import {
 } from '@tradebook/shared';
 import { env } from '../config/env.js';
 import { fetchLiveMarketContextForQuestion } from './marketDataService.js';
+import { getPlatformConfig } from './platformService.js';
 
 export const isGeminiEnabled = (): boolean => Boolean(env.GEMINI_API_KEY?.trim());
 
@@ -93,6 +94,10 @@ export const enhanceInsightWithGemini = async (params: {
   currency: CurrencyCode;
   maxTradesPerDay?: number;
 }): Promise<InsightAnswer & { aiEnhanced?: boolean }> => {
+  const cfg = await getPlatformConfig().catch(() => null);
+  if (cfg && !cfg.aiInsightsEnabled) {
+    return { ...params.baseAnswer, aiEnhanced: false };
+  }
   if (!isGeminiEnabled() || params.trades.length === 0) {
     return { ...params.baseAnswer, aiEnhanced: false };
   }
@@ -103,7 +108,9 @@ export const enhanceInsightWithGemini = async (params: {
     Promise.resolve(analyzeMistakes(params.mistakeLogs, params.trades)),
     Promise.resolve(buildMonthlyPnL(params.trades)),
     Promise.resolve(detectBehavioralPatterns(params.trades, params.maxTradesPerDay ?? 6)),
-    fetchLiveMarketContextForQuestion(params.question),
+    cfg && !cfg.liveMarketQuotesEnabled
+      ? Promise.resolve(null)
+      : fetchLiveMarketContextForQuestion(params.question),
   ]);
 
   // Strictly anonymized statistical context
@@ -216,6 +223,8 @@ export const enhanceReportFeedbackWithGemini = async (
   report: GeneratedReport,
   currency: CurrencyCode,
 ): Promise<string[] | null> => {
+  const cfg = await getPlatformConfig().catch(() => null);
+  if (cfg && !cfg.aiInsightsEnabled) return null;
   if (!isGeminiEnabled() || report.summary.totalTrades === 0) return null;
 
   const anonymizedReport = {
