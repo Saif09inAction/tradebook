@@ -22,7 +22,12 @@ import {
   verifyAndResetPassword,
 } from '../services/authService.js';
 import { verifyPassword } from '../services/password.js';
-import { COLLECTIONS, getUserProfileByPhone } from '../services/store.js';
+import {
+  COLLECTIONS,
+  defaultUserSettings,
+  getUserProfileByPhone,
+} from '../services/store.js';
+import type { UserProfile } from '@tradebook/shared';
 
 export const authRouter = Router();
 
@@ -67,6 +72,67 @@ authRouter.post(
     }
   },
 );
+
+// POST /api/auth/google — syncs a Firebase Google Sign-In user into an isolated workspace
+authRouter.post('/google', ensureFirebaseReady, async (req, res, next) => {
+  try {
+    const header = req.headers.authorization;
+    if (!header || !header.startsWith('Bearer ')) {
+      throw new AppError(401, 'UNAUTHORIZED', 'Google authentication token is required.');
+    }
+    const idToken = header.slice('Bearer '.length).trim();
+    const decoded = await getAdminAuth().verifyIdToken(idToken);
+
+    const db = getDb();
+    const userRef = db.collection(COLLECTIONS.users).doc(decoded.uid);
+    const snap = await userRef.get();
+    const now = new Date().toISOString();
+
+    if (snap.exists) {
+      const existing = snap.data() as UserProfile;
+      if (existing.status === 'disabled') {
+        throw new AppError(
+          403,
+          'ACCOUNT_DISABLED',
+          'Your account has been disabled. Contact the administrator.',
+        );
+      }
+      await userRef.update({ lastLoginAt: now, updatedAt: now });
+      res.json({
+        user: { ...existing, uid: decoded.uid, lastLoginAt: now, updatedAt: now },
+        isNewUser: false,
+      });
+      return;
+    }
+
+    // First-time Google user: create their own isolated workspace
+    const email = decoded.email || '';
+    const fallbackName = email ? email.split('@')[0] : 'Trader';
+    const profile: UserProfile = {
+      uid: decoded.uid,
+      phone: decoded.phone_number || '',
+      displayName: decoded.name || fallbackName,
+      ...(email ? { email } : {}),
+      ...(decoded.picture ? { avatarUrl: decoded.picture } : {}),
+      role: 'admin',
+      status: 'active',
+      workspaceId: decoded.uid,
+      createdAt: now,
+      updatedAt: now,
+      lastLoginAt: now,
+    };
+
+    await getAdminAuth().setCustomUserClaims(decoded.uid, { role: 'admin' });
+    const batch = db.batch();
+    batch.set(userRef, profile);
+    batch.set(db.collection(COLLECTIONS.settings).doc(decoded.uid), defaultUserSettings(decoded.uid));
+    await batch.commit();
+
+    res.status(201).json({ user: profile, isNewUser: true });
+  } catch (err) {
+    next(err);
+  }
+});
 
 authRouter.post(
   '/forgot-password',

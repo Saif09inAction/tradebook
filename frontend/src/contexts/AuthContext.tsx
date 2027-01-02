@@ -1,10 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
+  GoogleAuthProvider,
   browserLocalPersistence,
   browserSessionPersistence,
   onAuthStateChanged,
   setPersistence,
   signInWithCustomToken,
+  signInWithPopup,
   signOut as fbSignOut,
 } from 'firebase/auth';
 import type { UserProfile, UserSettings } from '@tradebook/shared';
@@ -26,6 +28,7 @@ interface AuthContextValue {
     password: string;
     rememberMe: boolean;
   }) => Promise<void>;
+  loginWithGoogle: (rememberMe: boolean) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshSettings: () => Promise<void>;
@@ -156,6 +159,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await Promise.all([refreshSettings(), refreshBalance(), refreshNotifications()]);
   };
 
+  const loginWithGoogle = async (rememberMe: boolean) => {
+    if (!auth) {
+      throw new Error('Firebase Web SDK is not configured. Check frontend/.env.');
+    }
+
+    await setPersistence(
+      auth,
+      rememberMe ? browserLocalPersistence : browserSessionPersistence,
+    );
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await signInWithPopup(auth, provider);
+    const idToken = await cred.user.getIdToken();
+
+    try {
+      const res = await apiRequest<{ user: UserProfile }>('/api/auth/google', {
+        method: 'POST',
+        skipAuth: true,
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      // Force refresh ID token so newly assigned custom claim (role: 'admin') is present immediately
+      await cred.user.getIdToken(true);
+      setUser(res.user);
+      await Promise.all([refreshSettings(), refreshBalance(), refreshNotifications()]);
+    } catch (err) {
+      await fbSignOut(auth);
+      throw err;
+    }
+  };
+
   const logout = async () => {
     try {
       if (auth?.currentUser) {
@@ -182,6 +215,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         firebaseReady: isFirebaseConfigured,
         login,
         signup,
+        loginWithGoogle,
         logout,
         refreshProfile,
         refreshSettings,
