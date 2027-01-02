@@ -25,7 +25,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
       <div className="min-h-screen flex items-center justify-center bg-[#07080a]">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-7 w-7 animate-spin text-emerald-400" />
-          <span className="text-xs text-zinc-400">Loading Zahid TradeBook...</span>
+          <span className="text-xs text-zinc-400">Loading Trade Book...</span>
         </div>
       </div>
     );

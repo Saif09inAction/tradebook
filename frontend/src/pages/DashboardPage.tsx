@@ -147,7 +147,7 @@ export const DashboardPage: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
         <div>
           <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
-            Hi, {user?.displayName || 'Zahid'}
+            Hi, {user?.displayName || 'Trader'}
           </h1>
           <p className="hidden sm:block text-xs text-zinc-400 mt-0.5">
             Real-time analytics computed strictly from your recorded trades
@@ -178,7 +178,7 @@ export const DashboardPage: React.FC = () => {
             <div className="space-y-2 max-w-xl">
               <Badge variant="default">Ready to start</Badge>
               <h2 className="text-xl font-bold text-white">
-                Set up Zahid TradeBook in 2 minutes
+                Set up Trade Book in 2 minutes
               </h2>
               <p className="text-xs text-zinc-300 leading-relaxed">
                 No fake demo numbers are shown here. Set your starting capital and brokerage rules,

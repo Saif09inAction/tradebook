@@ -47,10 +47,10 @@ export const InsightsPage: React.FC = () => {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-xl font-bold text-white flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-emerald-400" /> Zahid's Trading Insights
+          <Sparkles className="h-5 w-5 text-emerald-400" /> Trading Insights
         </h1>
         <p className="text-xs text-zinc-400 mt-0.5">
-          AI-powered trading journal analyst (Gemini AI + verified TradeBook stats)
+          AI-powered trading journal analyst (Gemini AI + verified Trade Book stats)
         </p>
       </div>
 

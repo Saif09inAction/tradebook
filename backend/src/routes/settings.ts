@@ -66,7 +66,7 @@ settingsRouter.get('/export', async (req, res, next) => {
 
     const backup = {
       exportedAt: new Date().toISOString(),
-      app: 'Zahid TradeBook',
+      app: 'Trade Book',
       version: '1.0.0',
       userId,
       settings,

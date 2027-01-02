@@ -52,7 +52,7 @@ app.get('/api/health', (_req, res) => {
   const ready = isFirebaseAdminReady();
   res.json({
     status: 'ok',
-    service: 'Zahid TradeBook API',
+    service: 'Trade Book API',
     firebaseAdminReady: ready,
     geminiEnabled: isGeminiEnabled(),
     ...(ready ? {} : { firebaseSetupNote: getFirebaseInitError() }),
@@ -79,7 +79,7 @@ app.use((_req, res) => {
 app.use(errorHandler);
 
 app.listen(env.PORT, () => {
-  console.log(`🚀 Zahid TradeBook API running on http://localhost:${env.PORT}`);
+  console.log(`🚀 Trade Book API running on http://localhost:${env.PORT}`);
   if (!isFirebaseAdminReady()) {
     console.warn(`⚠️  ${getFirebaseInitError()}`);
   } else {

@@ -118,7 +118,7 @@ export const LoginPage: React.FC = () => {
           <div className="inline-flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-500/25 mb-3 sm:mb-4">
             <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 text-zinc-950 stroke-[2.5]" />
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Zahid TradeBook</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Trade Book</h1>
           <p className="text-[11px] sm:text-xs text-emerald-400/90 mt-1 font-medium">
             Trade Smart. Track Everything. Improve Every Day.
           </p>
@@ -225,7 +225,7 @@ export const LoginPage: React.FC = () => {
                     <Loader2 className="h-4 w-4 animate-spin" /> Signing in...
                   </>
                 ) : (
-                  'Sign In to TradeBook'
+                  'Sign In to Trade Book'
                 )}
               </Button>
             </form>
@@ -319,6 +319,9 @@ export const LoginPage: React.FC = () => {
             <span>Protected by bcrypt + Firebase Custom Token Auth</span>
           </div>
         </div>
+        <p className="mt-4 text-center text-[11px] text-zinc-500">
+          Built by <span className="text-emerald-400/90 font-medium">Saif Salmani</span>
+        </p>
       </div>
     </div>
   );

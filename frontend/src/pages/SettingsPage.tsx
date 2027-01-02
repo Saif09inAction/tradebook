@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Download, UserPlus, Trash2, Shield, CheckCircle2 } from 'lucide-react';
+import { Save, Download, UserPlus, Trash2, Shield, CheckCircle2, Pencil, Eye, EyeOff, Lock } from 'lucide-react';
 import type { CurrencyCode, UserProfile, UserRole, UserSettings } from '@tradebook/shared';
 import { EXCHANGE_OPTIONS, SEGMENT_OPTIONS } from '@tradebook/shared';
 import { apiDownload, apiRequest } from '@/lib/api';
@@ -12,6 +12,13 @@ import { Label } from '@/components/ui/label';
 import { SelectNative } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 export const SettingsPage: React.FC = () => {
   const { user, settings, refreshProfile, refreshSettings, refreshBalance, logout } = useAuth();
@@ -42,6 +49,16 @@ export const SettingsPage: React.FC = () => {
   const [uPhone, setUPhone] = useState('');
   const [uPass, setUPass] = useState('');
   const [uRole, setURole] = useState<UserRole>('trader');
+
+  // Edit User Dialog
+  const [editUser, setEditUser] = useState<UserProfile | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editRole, setEditRole] = useState<UserRole>('trader');
+  const [editStatus, setEditStatus] = useState<'active' | 'disabled' | 'invited'>('active');
+  const [editNewPassword, setEditNewPassword] = useState('');
+  const [showEditPassword, setShowEditPassword] = useState(false);
+  const [savingUser, setSavingUser] = useState(false);
 
   useEffect(() => {
     setDraft(settings);
@@ -160,6 +177,49 @@ export const SettingsPage: React.FC = () => {
       flashSuccess('User account created.');
     } catch (error) {
       setErr(error instanceof Error ? error.message : 'Could not create user.');
+    }
+  };
+
+  const openEditUser = (u: UserProfile) => {
+    setEditUser(u);
+    setEditName(u.displayName);
+    setEditEmail(u.email || '');
+    setEditRole(u.role);
+    setEditStatus(u.status);
+    setEditNewPassword('');
+    setShowEditPassword(false);
+  };
+
+  const handleSaveEditUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editUser) return;
+    setSavingUser(true);
+    try {
+      const payload: Record<string, unknown> = {
+        displayName: editName.trim(),
+        email: editEmail.trim(),
+        role: editRole,
+        status: editStatus,
+      };
+      if (editNewPassword.trim().length > 0) {
+        payload.newPassword = editNewPassword.trim();
+      }
+      await apiRequest(`/api/admin/users/${editUser.uid}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      setEditUser(null);
+      setEditNewPassword('');
+      await loadUsers();
+      flashSuccess(
+        editNewPassword.trim().length > 0
+          ? 'User updated and password reset successfully.'
+          : 'User updated successfully.',
+      );
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : 'Could not update user.');
+    } finally {
+      setSavingUser(false);
     }
   };
 
@@ -604,7 +664,15 @@ export const SettingsPage: React.FC = () => {
                             {u.status}
                           </Badge>
                         </td>
-                        <td className="py-2.5 px-4 text-right space-x-2">
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2.5 text-[11px]"
+                            onClick={() => openEditUser(u)}
+                          >
+                            <Pencil className="h-3 w-3" /> Edit
+                          </Button>
                           {u.uid !== user?.uid && (
                             <>
                               <Button
@@ -619,7 +687,8 @@ export const SettingsPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => deleteUser(u.uid)}
-                                  className="text-zinc-500 hover:text-red-400 align-middle"
+                                  className="text-zinc-500 hover:text-red-400 align-middle p-1"
+                                  title="Delete user"
                                 >
                                   <Trash2 className="h-3.5 w-3.5 inline" />
                                 </button>
@@ -636,6 +705,114 @@ export const SettingsPage: React.FC = () => {
           </TabsContent>
         )}
       </Tabs>
+
+      {/* Edit User Dialog (Admin/Owner) */}
+      <Dialog open={Boolean(editUser)} onOpenChange={(o) => !o && setEditUser(null)}>
+        <DialogContent className="max-w-md">
+          {editUser && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Edit User — {editUser.displayName}</DialogTitle>
+                <DialogDescription>Mobile: {editUser.phone}</DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={handleSaveEditUser} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label>Full Name</Label>
+                  <Input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    minLength={2}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Email (Optional)</Label>
+                  <Input
+                    type="email"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                    placeholder="user@example.com"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Role</Label>
+                    <SelectNative
+                      value={editRole}
+                      onChange={(e) => setEditRole(e.target.value as UserRole)}
+                      disabled={editUser.role === 'owner' && user?.role !== 'owner'}
+                    >
+                      <option value="trader">Trader / User</option>
+                      <option value="viewer">Read-only Viewer</option>
+                      {user?.role === 'owner' && <option value="admin">Admin</option>}
+                      {editUser.role === 'owner' && <option value="owner">Owner</option>}
+                    </SelectNative>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label>Status</Label>
+                    <SelectNative
+                      value={editStatus}
+                      onChange={(e) =>
+                        setEditStatus(e.target.value as 'active' | 'disabled' | 'invited')
+                      }
+                      disabled={editUser.uid === user?.uid}
+                    >
+                      <option value="active">Active</option>
+                      <option value="disabled">Disabled</option>
+                    </SelectNative>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-white/[0.07]">
+                  <Label className="flex items-center gap-1.5">
+                    <Lock className="h-3.5 w-3.5 text-emerald-400" /> Set New Password (Optional)
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      type={showEditPassword ? 'text' : 'password'}
+                      value={editNewPassword}
+                      onChange={(e) => setEditNewPassword(e.target.value)}
+                      minLength={6}
+                      placeholder="Leave blank to keep current password"
+                      className="pr-9"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowEditPassword((s) => !s)}
+                      className="absolute right-3 top-2.5 text-zinc-500 hover:text-zinc-300"
+                      aria-label={showEditPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showEditPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 leading-relaxed">
+                    For security, passwords are one-way encrypted (bcrypt) and cannot be viewed by anyone — enter a new password here to reset it.
+                  </p>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEditUser(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" disabled={savingUser}>
+                    <Save className="h-3.5 w-3.5" />
+                    {savingUser ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

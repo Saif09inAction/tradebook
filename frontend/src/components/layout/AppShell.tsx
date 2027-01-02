@@ -176,7 +176,7 @@ export const AppShell: React.FC = () => {
             {!collapsed && (
               <div className="min-w-0">
                 <div className="text-sm font-bold tracking-tight text-white truncate">
-                  Zahid TradeBook
+                  Trade Book
                 </div>
                 <div className="text-[10px] text-emerald-400/80 font-medium truncate">
                   Pro Trading Terminal
@@ -201,11 +201,14 @@ export const AppShell: React.FC = () => {
         {renderSidebarLinks(false)}
 
         {!collapsed && (
-          <div className="p-3 border-t border-white/[0.06]">
+          <div className="p-3 border-t border-white/[0.06] space-y-1.5">
             <p className="text-[10px] text-zinc-500 leading-relaxed text-center">
               Trade Smart. Track Everything.
               <br />
               Improve Every Day.
+            </p>
+            <p className="text-[10px] text-zinc-400/80 text-center font-medium tracking-wide">
+              Built by <span className="text-emerald-400/90">Saif Salmani</span>
             </p>
           </div>
         )}
@@ -226,7 +229,7 @@ export const AppShell: React.FC = () => {
                   {user?.displayName?.[0]?.toUpperCase() || 'Z'}
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-white">{user?.displayName || 'Zahid'}</div>
+                  <div className="text-sm font-semibold text-white">{user?.displayName || 'Trader'}</div>
                   <div className="text-[11px] text-zinc-400 num">{user?.phone}</div>
                 </div>
               </div>
@@ -271,6 +274,9 @@ export const AppShell: React.FC = () => {
             >
               <LogOut className="h-4 w-4" /> Sign Out
             </button>
+            <p className="mt-3 text-center text-[10px] text-zinc-500">
+              Built by <span className="text-emerald-400/80 font-medium">Saif Salmani</span>
+            </p>
           </div>
         </div>
       )}
@@ -286,7 +292,7 @@ export const AppShell: React.FC = () => {
                 <TrendingUp className="h-4 w-4 text-zinc-950 stroke-[2.5]" />
               </div>
               <span className="text-sm font-bold tracking-tight text-white truncate">
-                TradeBook
+                Trade Book
               </span>
             </NavLink>
 
@@ -420,7 +426,7 @@ export const AppShell: React.FC = () => {
                   {user?.displayName?.[0]?.toUpperCase() || 'Z'}
                 </div>
                 <span className="hidden sm:inline text-xs font-medium text-zinc-200 max-w-[110px] truncate">
-                  {user?.displayName || 'Zahid'}
+                  {user?.displayName || 'Trader'}
                 </span>
               </button>
 

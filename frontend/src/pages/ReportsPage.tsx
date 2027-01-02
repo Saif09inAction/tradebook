@@ -59,7 +59,7 @@ export const ReportsPage: React.FC = () => {
   const exportPDF = (r: GeneratedReport) => {
     const doc = new jsPDF();
     doc.setFontSize(18);
-    doc.text('Zahid TradeBook', 14, 18);
+    doc.text('Trade Book', 14, 18);
     doc.setFontSize(12);
     doc.text(r.title, 14, 26);
     doc.setFontSize(9);
@@ -95,6 +95,9 @@ export const ReportsPage: React.FC = () => {
       y += wrapped.length * 5 + 2;
     }
 
+    doc.setFontSize(8);
+    doc.setTextColor(130);
+    doc.text('Built by Saif Salmani — Trade Book', 14, 287);
     doc.save(`${r.id}.pdf`);
   };
 

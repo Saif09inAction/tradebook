@@ -81,7 +81,7 @@ const fetchWithTimeout = async (url: string, timeoutMs = 4500): Promise<Response
     return await fetch(url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; ZahidTradeBook/1.0)',
+        'User-Agent': 'Mozilla/5.0 (compatible; TradeBook/1.0)',
         Accept: 'application/json',
       },
     });
