@@ -140,6 +140,8 @@ export const App: React.FC = () => (
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+
         <Route
           path="/master"
           element={
@@ -149,7 +151,6 @@ export const App: React.FC = () => (
           }
         >
           <Route index element={<MasterDashboardPage />} />
-        </Route>
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
