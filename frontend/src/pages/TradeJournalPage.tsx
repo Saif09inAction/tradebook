@@ -12,6 +12,7 @@ import {
   NotebookPen,
   ChevronLeft,
   ChevronRight,
+  Link2,
 } from 'lucide-react';
 import { SEGMENT_OPTIONS, type Trade } from '@tradebook/shared';
 import { apiDownload, apiRequest } from '@/lib/api';
@@ -109,6 +110,9 @@ export const TradeJournalPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate('/brokers')}>
+            <Link2 className="h-3.5 w-3.5 text-emerald-400" /> <span className="hidden sm:inline">Sync Broker</span><span className="sm:hidden">Sync</span>
+          </Button>
           <Button variant="outline" size="sm" onClick={() => navigate('/daily-journal')}>
             <NotebookPen className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Daily Notebook</span><span className="sm:hidden">Notes</span>
           </Button>

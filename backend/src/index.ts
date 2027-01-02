@@ -18,6 +18,7 @@ import { notificationsRouter } from './routes/notifications.js';
 import { settingsRouter } from './routes/settings.js';
 import { adminRouter } from './routes/admin.js';
 import { platformRouter } from './routes/platform.js';
+import { brokersRouter } from './routes/brokers.js';
 
 const app = express();
 
@@ -72,6 +73,7 @@ app.use('/api/analytics', analyticsRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/brokers', brokersRouter);
 app.use('/api/admin', adminRouter);
 
 app.use((_req, res) => {

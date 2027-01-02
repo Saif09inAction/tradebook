@@ -25,6 +25,7 @@ import {
   Sparkles,
   User,
   ShieldCheck,
+  Link2,
 } from 'lucide-react';
 import type { AppNotification } from '@tradebook/shared';
 import { useAuth } from '@/contexts/AuthContext';
@@ -66,6 +67,7 @@ export const AppShell: React.FC = () => {
     { to: '/psychology', label: 'Psychology', icon: Brain },
     { to: '/mistakes', label: 'Mistakes', icon: AlertTriangle },
     { to: '/watchlist', label: 'Watchlist', icon: Eye },
+    { to: '/brokers', label: 'Broker Sync', icon: Link2 },
     { to: '/reports', label: 'Reports', icon: FileText },
     { to: '/settings', label: 'Settings', icon: Settings },
     ...(user?.role === 'owner'
@@ -175,6 +177,21 @@ export const AppShell: React.FC = () => {
               >
                 <Sparkles className="h-4 w-4 shrink-0" />
                 <span className="truncate">Trading Insights</span>
+              </NavLink>
+              <NavLink
+                to="/brokers"
+                onClick={() => mobile && setMobileOpen(false)}
+                className={({ isActive }) =>
+                  cn(
+                    'mt-1.5 flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all',
+                    isActive
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
+                      : 'text-zinc-300 hover:bg-white/[0.05] border border-white/[0.07]',
+                  )
+                }
+              >
+                <Link2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                <span className="truncate">Broker Sync</span>
               </NavLink>
             </div>
           )}

@@ -21,6 +21,7 @@ const envSchema = z.object({
   BOOTSTRAP_ADMIN_NAME: z.string().default('Zahid'),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-flash-lite-latest'),
+  BROKER_ENCRYPTION_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

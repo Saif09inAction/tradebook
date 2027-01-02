@@ -465,3 +465,27 @@ export interface AuditLogEntry {
   details?: string;
   createdAt: string;
 }
+
+export type BrokerId = 'dhan' | 'upstox' | 'zerodha' | 'fyers' | 'angelone';
+
+export interface BrokerConnectionPublic {
+  id: string;
+  broker: BrokerId;
+  label: string;
+  clientIdMasked: string;
+  status: 'connected' | 'expired' | 'error';
+  lastSyncedAt?: string;
+  lastSyncCount?: number;
+  lastSyncError?: string;
+  updatedAt: string;
+}
+
+export interface BrokerSyncResult {
+  broker: BrokerId;
+  fillsFetched: number;
+  tradesImported: number;
+  tradesSkippedDuplicate: number;
+  openTradesCreated: number;
+  closedTradesCreated: number;
+  syncedAt: string;
+}

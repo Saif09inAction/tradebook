@@ -18,6 +18,7 @@ import { ReportsPage } from '@/pages/ReportsPage';
 import { InsightsPage } from '@/pages/InsightsPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { MasterDashboardPage } from '@/pages/MasterDashboardPage';
+import { BrokersPage } from '@/pages/BrokersPage';
 
 const FullScreenLoader: React.FC = () => (
   <div className="min-h-screen flex items-center justify-center bg-[#07080a]">
@@ -139,6 +140,7 @@ export const App: React.FC = () => (
           <Route path="/watchlist" element={<WatchlistPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/brokers" element={<BrokersPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
 
