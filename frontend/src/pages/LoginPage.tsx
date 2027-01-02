@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   TrendingUp,
   Lock,
@@ -174,6 +174,14 @@ export const LoginPage: React.FC = () => {
       <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 h-[420px] w-[420px] rounded-full bg-emerald-500/10 blur-[120px]" />
 
       <div className="relative z-10 w-full max-w-[420px]">
+        <div className="mb-3 flex justify-center">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-emerald-400 transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Trade Book
+          </Link>
+        </div>
         {/* Header */}
         <div className="text-center mb-5 sm:mb-8">
           <div className="inline-flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-lg shadow-emerald-500/25 mb-3 sm:mb-4">

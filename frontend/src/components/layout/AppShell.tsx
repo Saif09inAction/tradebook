@@ -109,7 +109,7 @@ export const AppShell: React.FC = () => {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    navigate('/');
   };
 
   const renderSidebarLinks = (mobile = false) => (
